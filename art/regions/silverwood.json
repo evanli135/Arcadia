@@ -1,0 +1,75 @@
+{
+ "name": "silverwood",
+ "title": "Silverwood: Artemis",
+ "axes": "x east, y up, z south, in meters",
+ "eye": [
+  0.8,
+  1.8,
+  22
+ ],
+ "look": [
+  -0.2,
+  4.6,
+  -4
+ ],
+ "fov_degrees": 64,
+ "half_width": 66.0,
+ "landmark": {
+  "model": "moon_altar",
+  "at": [
+   1.6,
+   0.0,
+   -13
+  ]
+ },
+ "sky": {
+  "top": "#0E1450",
+  "middle": "#2A4AA8",
+  "horizon": "#7AD0E0",
+  "stars": 1,
+  "cloud": null
+ },
+ "sun": {
+  "direction": [
+   -0.397,
+   0.7498,
+   -0.5293
+  ],
+  "seen_at": [
+   -0.397,
+   0.7498,
+   -0.5293
+  ],
+  "disk_radians": 0.0,
+  "color": "#E4F8FF"
+ },
+ "ambient": "#7C94E0",
+ "bounce": "#3A9AA8",
+ "fog": {
+  "start": 12,
+  "end": 62,
+  "mist": 0.75
+ },
+ "lamps": [
+  {
+   "at": [
+    1.6,
+    5.0,
+    -11.5
+   ],
+   "color": "#B8ECFF",
+   "reach": 19,
+   "strength": 1.2
+  },
+  {
+   "at": [
+    -2.4,
+    2.6,
+    5.5
+   ],
+   "color": "#FFC83D",
+   "reach": 6,
+   "strength": 0.8
+  }
+ ]
+}

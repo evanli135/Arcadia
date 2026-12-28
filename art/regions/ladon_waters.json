@@ -1,0 +1,57 @@
+{
+ "name": "ladon_waters",
+ "title": "Ladon Waters: Poseidon",
+ "axes": "x east, y up, z south, in meters",
+ "eye": [
+  -3.4,
+  1.2,
+  22
+ ],
+ "look": [
+  1.5,
+  3.6,
+  -6
+ ],
+ "fov_degrees": 62,
+ "half_width": 66.0,
+ "landmark": {
+  "model": "stone_bridge",
+  "at": [
+   1.5,
+   -0.2,
+   -20
+  ]
+ },
+ "sky": {
+  "top": "#1660C8",
+  "middle": "#58C0F0",
+  "horizon": "#E8F4E0",
+  "stars": 0.0,
+  "cloud": {
+   "shaded": "#B8D8F8",
+   "lit": "#FFFFFF"
+  }
+ },
+ "sun": {
+  "direction": [
+   -0.6223,
+   0.6638,
+   0.4149
+  ],
+  "seen_at": [
+   -0.6223,
+   0.6638,
+   0.4149
+  ],
+  "disk_radians": 0,
+  "color": "#FFF8E0"
+ },
+ "ambient": "#8CA8EC",
+ "bounce": "#6AE0D8",
+ "fog": {
+  "start": 70,
+  "end": 260,
+  "mist": 0.0
+ },
+ "lamps": []
+}

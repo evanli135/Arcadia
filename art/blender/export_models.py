@@ -1,4 +1,5 @@
 """Rebuild every .glb without opening Blender:  python3 blender/export_models.py"""
+import json
 import os
 import sys
 
@@ -19,4 +20,7 @@ os.makedirs(os.path.join(out, "regions"), exist_ok=True)
 for build in worlds.ALL:
     w = build()
     glb.save_world(w, flat, os.path.join(out, "regions", w.name + ".glb"))
+    with open(os.path.join(out, "regions", w.name + ".json"), "w") as f:
+        json.dump(worlds.settings(w), f, indent=1)
+        f.write("\n")
 print("Saved %d models and %d regions in %s" % (count, len(worlds.ALL), out))

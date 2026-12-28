@@ -1,0 +1,65 @@
+{
+ "name": "asphodel_vale",
+ "title": "Asphodel Vale: Persephone",
+ "axes": "x east, y up, z south, in meters",
+ "eye": [
+  0.3,
+  1.75,
+  22
+ ],
+ "look": [
+  0,
+  3.4,
+  -6
+ ],
+ "fov_degrees": 60,
+ "half_width": 66.0,
+ "landmark": {
+  "model": "persephones_gate",
+  "at": [
+   0,
+   0.0,
+   -15
+  ]
+ },
+ "sky": {
+  "top": "#8A8AC8",
+  "middle": "#D8B8DC",
+  "horizon": "#FFE8E4",
+  "stars": 0.0,
+  "cloud": null
+ },
+ "sun": {
+  "direction": [
+   -0.4381,
+   0.6572,
+   -0.6134
+  ],
+  "seen_at": [
+   -0.3015,
+   0.3015,
+   -0.9045
+  ],
+  "disk_radians": 0.036,
+  "color": "#FFF0EC"
+ },
+ "ambient": "#B0ACE8",
+ "bounce": "#D0C0F0",
+ "fog": {
+  "start": 16,
+  "end": 78,
+  "mist": 0.6
+ },
+ "lamps": [
+  {
+   "at": [
+    0,
+    4.5,
+    -13
+   ],
+   "color": "#B08AFF",
+   "reach": 14,
+   "strength": 1.2
+  }
+ ]
+}

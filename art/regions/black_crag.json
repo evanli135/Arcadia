@@ -1,0 +1,178 @@
+{
+ "name": "black_crag",
+ "title": "Black Crag: Hephaestus",
+ "axes": "x east, y up, z south, in meters",
+ "eye": [
+  1.8,
+  1.9248,
+  21.5
+ ],
+ "look": [
+  0.4,
+  7.2,
+  -6
+ ],
+ "fov_degrees": 66,
+ "half_width": 66.0,
+ "landmark": {
+  "model": "great_forge",
+  "at": [
+   3.4,
+   4.5713,
+   -13.5
+  ]
+ },
+ "sky": {
+  "top": "#120820",
+  "middle": "#5A1636",
+  "horizon": "#FF6A2E",
+  "stars": 0.0,
+  "cloud": {
+   "shaded": "#3A0F2A",
+   "lit": "#FF7A3A"
+  }
+ },
+ "sun": {
+  "direction": [
+   0.5421,
+   0.6776,
+   0.4969
+  ],
+  "seen_at": [
+   0.5421,
+   0.6776,
+   0.4969
+  ],
+  "disk_radians": 0.0,
+  "color": "#FFD0A8"
+ },
+ "ambient": "#A878B8",
+ "bounce": "#FF6A2E",
+ "fog": {
+  "start": 35,
+  "end": 130,
+  "mist": 0.0
+ },
+ "lamps": [
+  {
+   "at": [
+    -4.421,
+    0.9065,
+    19
+   ],
+   "color": "#FF6A1E",
+   "reach": 9.5,
+   "strength": 0.95
+  },
+  {
+   "at": [
+    -5.936,
+    0.7933,
+    14
+   ],
+   "color": "#FF6A1E",
+   "reach": 9.5,
+   "strength": 0.95
+  },
+  {
+   "at": [
+    -6.9582,
+    0.9261,
+    9
+   ],
+   "color": "#FF6A1E",
+   "reach": 9.5,
+   "strength": 0.95
+  },
+  {
+   "at": [
+    -6.5478,
+    2.3436,
+    4
+   ],
+   "color": "#FF6A1E",
+   "reach": 9.5,
+   "strength": 0.95
+  },
+  {
+   "at": [
+    -5.0821,
+    3.5417,
+    -1
+   ],
+   "color": "#FF6A1E",
+   "reach": 9.5,
+   "strength": 0.95
+  },
+  {
+   "at": [
+    -3.9087,
+    4.9227,
+    -6
+   ],
+   "color": "#FF6A1E",
+   "reach": 9.5,
+   "strength": 0.95
+  },
+  {
+   "at": [
+    -4.1064,
+    4.8485,
+    -11
+   ],
+   "color": "#FF6A1E",
+   "reach": 9.5,
+   "strength": 0.95
+  },
+  {
+   "at": [
+    -5.4934,
+    4.9334,
+    -16
+   ],
+   "color": "#FF6A1E",
+   "reach": 9.5,
+   "strength": 0.95
+  },
+  {
+   "at": [
+    1.4,
+    3.1928,
+    8.4
+   ],
+   "color": "#FFB070",
+   "reach": 7,
+   "strength": 0.55
+  },
+  {
+   "at": [
+    2.9,
+    7.4891,
+    -6.2
+   ],
+   "color": "#FF8A2E",
+   "reach": 12,
+   "strength": 1.0
+  },
+  {
+   "at": [
+    4.8,
+    3.5507,
+    6.4
+   ],
+   "color": "#FFA03E",
+   "reach": 5,
+   "strength": 0.8
+  },
+  {
+   "at": [
+    -5.6,
+    9.4322,
+    -16
+   ],
+   "color": "#FF7A2E",
+   "reach": 14,
+   "strength": 1.0
+  }
+ ]
+}

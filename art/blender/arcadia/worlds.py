@@ -493,6 +493,32 @@ def thelpusa():
 
 ALL = [onkeion, silverwood, black_crag, ladon_waters, singing_hills, asphodel_vale, sunless_garden, red_fallow, thelpusa]
 
+# The place a visitor walks toward in each region.
+LANDMARKS = {"onkeion": "shrine_demeter", "silverwood": "moon_altar", "black_crag": "great_forge", "ladon_waters": "stone_bridge",
+             "singing_hills": "pans_stone_pipes", "asphodel_vale": "persephones_gate", "sunless_garden": "veiled_throne",
+             "red_fallow": "fallen_colossus", "thelpusa": "great_arch"}
+
+
+def settings(w):
+    """Everything about a World that its .glb leaves out, for the game to read.
+
+    Positions and directions are converted to the game's axes, Y up, like the .glb.
+    """
+    up = lambda p: [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]
+    mark = next(i for i in w.items if i[0] == LANDMARKS[w.name])
+    return {
+        "name": w.name, "title": w.title, "axes": "x east, y up, z south, in meters",
+        "eye": up(w.eye), "look": up(w.look), "fov_degrees": w.fov,
+        "half_width": max(abs(c) for v in w.models[0].verts for c in v[:2]),
+        "landmark": {"model": mark[0], "at": up(mark[1:4])},
+        "sky": {"top": w.sky[0], "middle": w.sky[1], "horizon": w.sky[2], "stars": w.stars,
+                "cloud": {"shaded": w.cloud[0], "lit": w.cloud[1]} if w.cloud else None},
+        "sun": {"direction": up(unit(w.sun)), "seen_at": up(unit(w.sun_at)), "disk_radians": w.sun_disk, "color": w.sun_color},
+        "ambient": w.ambient, "bounce": w.bounce,
+        "fog": {"start": w.fog[0], "end": w.fog[1], "mist": w.mist},
+        "lamps": [{"at": up((x, y, z)), "color": c, "reach": reach, "strength": strength} for x, y, z, c, reach, strength in w.lamps],
+    }
+
 
 _library = {}
 

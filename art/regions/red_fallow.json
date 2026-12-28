@@ -1,0 +1,57 @@
+{
+ "name": "red_fallow",
+ "title": "Red Fallow: Ares",
+ "axes": "x east, y up, z south, in meters",
+ "eye": [
+  -0.4,
+  1.8,
+  22.5
+ ],
+ "look": [
+  0.8,
+  3.9,
+  -6
+ ],
+ "fov_degrees": 62,
+ "half_width": 66.0,
+ "landmark": {
+  "model": "fallen_colossus",
+  "at": [
+   -6.5,
+   0.1153,
+   -11.5
+  ]
+ },
+ "sky": {
+  "top": "#4A1640",
+  "middle": "#C82E3A",
+  "horizon": "#FFAE4A",
+  "stars": 0.0,
+  "cloud": {
+   "shaded": "#7A1F3A",
+   "lit": "#FF9A4A"
+  }
+ },
+ "sun": {
+  "direction": [
+   0.4261,
+   0.6648,
+   -0.6136
+  ],
+  "seen_at": [
+   0.2018,
+   0.2018,
+   -0.9584
+  ],
+  "disk_radians": 0.1,
+  "color": "#FFE6BC"
+ },
+ "ambient": "#C080B0",
+ "bounce": "#F0703A",
+ "fog": {
+  "start": 45,
+  "end": 190,
+  "mist": 0.0
+ },
+ "lamps": []
+}

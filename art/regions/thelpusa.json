@@ -1,0 +1,268 @@
+{
+ "name": "thelpusa",
+ "title": "Thelpusa: the city",
+ "axes": "x east, y up, z south, in meters",
+ "eye": [
+  -1.6,
+  1.9,
+  24
+ ],
+ "look": [
+  -0.4,
+  6.2,
+  -6
+ ],
+ "fov_degrees": 66,
+ "half_width": 50.0,
+ "landmark": {
+  "model": "great_arch",
+  "at": [
+   -2.6,
+   0,
+   -9
+  ]
+ },
+ "sky": {
+  "top": "#140E50",
+  "middle": "#7A2A9E",
+  "horizon": "#FF8A7A",
+  "stars": 0.6,
+  "cloud": {
+   "shaded": "#5A2090",
+   "lit": "#FF8AA8"
+  }
+ },
+ "sun": {
+  "direction": [
+   -0.6291,
+   0.6291,
+   -0.4566
+  ],
+  "seen_at": [
+   -0.6291,
+   0.6291,
+   -0.4566
+  ],
+  "disk_radians": 0.0,
+  "color": "#FFD8D0"
+ },
+ "ambient": "#8A78DC",
+ "bounce": "#F0A0C8",
+ "fog": {
+  "start": 50,
+  "end": 190,
+  "mist": 0.0
+ },
+ "lamps": [
+  {
+   "at": [
+    -2.7,
+    5.2,
+    11
+   ],
+   "color": "#FF8AC0",
+   "reach": 10,
+   "strength": 0.75
+  },
+  {
+   "at": [
+    -2.7,
+    5.2,
+    5
+   ],
+   "color": "#7AE8F0",
+   "reach": 10,
+   "strength": 0.75
+  },
+  {
+   "at": [
+    -2.7,
+    5.2,
+    -1
+   ],
+   "color": "#FFC07A",
+   "reach": 10,
+   "strength": 0.75
+  },
+  {
+   "at": [
+    -2.7,
+    5.2,
+    -7
+   ],
+   "color": "#FF8AC0",
+   "reach": 10,
+   "strength": 0.75
+  },
+  {
+   "at": [
+    -2.7,
+    5.2,
+    -13
+   ],
+   "color": "#7AE8F0",
+   "reach": 10,
+   "strength": 0.75
+  },
+  {
+   "at": [
+    -2.7,
+    5.2,
+    -19
+   ],
+   "color": "#FFC07A",
+   "reach": 10,
+   "strength": 0.75
+  },
+  {
+   "at": [
+    -2.7,
+    5.2,
+    -25
+   ],
+   "color": "#FF8AC0",
+   "reach": 10,
+   "strength": 0.75
+  },
+  {
+   "at": [
+    2.7,
+    3.6,
+    17
+   ],
+   "color": "#FFC890",
+   "reach": 8,
+   "strength": 0.7
+  },
+  {
+   "at": [
+    9,
+    0.6,
+    17
+   ],
+   "color": "#3AE8F0",
+   "reach": 7,
+   "strength": 0.5
+  },
+  {
+   "at": [
+    2.7,
+    3.6,
+    10
+   ],
+   "color": "#FFC890",
+   "reach": 8,
+   "strength": 0.7
+  },
+  {
+   "at": [
+    9,
+    0.6,
+    10
+   ],
+   "color": "#3AE8F0",
+   "reach": 7,
+   "strength": 0.5
+  },
+  {
+   "at": [
+    2.7,
+    3.6,
+    3
+   ],
+   "color": "#FFC890",
+   "reach": 8,
+   "strength": 0.7
+  },
+  {
+   "at": [
+    9,
+    0.6,
+    3
+   ],
+   "color": "#3AE8F0",
+   "reach": 7,
+   "strength": 0.5
+  },
+  {
+   "at": [
+    2.7,
+    3.6,
+    -4
+   ],
+   "color": "#FFC890",
+   "reach": 8,
+   "strength": 0.7
+  },
+  {
+   "at": [
+    9,
+    0.6,
+    -4
+   ],
+   "color": "#3AE8F0",
+   "reach": 7,
+   "strength": 0.5
+  },
+  {
+   "at": [
+    2.7,
+    3.6,
+    -11
+   ],
+   "color": "#FFC890",
+   "reach": 8,
+   "strength": 0.7
+  },
+  {
+   "at": [
+    9,
+    0.6,
+    -11
+   ],
+   "color": "#3AE8F0",
+   "reach": 7,
+   "strength": 0.5
+  },
+  {
+   "at": [
+    2.7,
+    3.6,
+    -18
+   ],
+   "color": "#FFC890",
+   "reach": 8,
+   "strength": 0.7
+  },
+  {
+   "at": [
+    9,
+    0.6,
+    -18
+   ],
+   "color": "#3AE8F0",
+   "reach": 7,
+   "strength": 0.5
+  },
+  {
+   "at": [
+    2.7,
+    3.6,
+    -25
+   ],
+   "color": "#FFC890",
+   "reach": 8,
+   "strength": 0.7
+  },
+  {
+   "at": [
+    9,
+    0.6,
+    -25
+   ],
+   "color": "#3AE8F0",
+   "reach": 7,
+   "strength": 0.5
+  }
+ ]
+}

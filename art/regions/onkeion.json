@@ -1,0 +1,88 @@
+{
+ "name": "onkeion",
+ "title": "Onkeion: the hamlet",
+ "axes": "x east, y up, z south, in meters",
+ "eye": [
+  -0.9,
+  1.75,
+  21
+ ],
+ "look": [
+  0.5,
+  3.5,
+  -6
+ ],
+ "fov_degrees": 62,
+ "half_width": 66.0,
+ "landmark": {
+  "model": "shrine_demeter",
+  "at": [
+   -0.6,
+   0.0,
+   -11
+  ]
+ },
+ "sky": {
+  "top": "#4A6AD8",
+  "middle": "#F05AA8",
+  "horizon": "#FFB45A",
+  "stars": 0.0,
+  "cloud": {
+   "shaded": "#F07AA8",
+   "lit": "#FFD27A"
+  }
+ },
+ "sun": {
+  "direction": [
+   0.4616,
+   0.5934,
+   -0.6594
+  ],
+  "seen_at": [
+   0.4013,
+   0.3153,
+   -0.86
+  ],
+  "disk_radians": 0.05,
+  "color": "#FFF2D6"
+ },
+ "ambient": "#A2A8EE",
+ "bounce": "#D8A050",
+ "fog": {
+  "start": 60,
+  "end": 230,
+  "mist": 0.0
+ },
+ "lamps": [
+  {
+   "at": [
+    -0.6,
+    2.9,
+    -9.5
+   ],
+   "color": "#FFC24A",
+   "reach": 8,
+   "strength": 1.2
+  },
+  {
+   "at": [
+    9.6,
+    1.7608,
+    -1.4
+   ],
+   "color": "#FFB04A",
+   "reach": 5,
+   "strength": 0.7
+  },
+  {
+   "at": [
+    14,
+    1.8698,
+    -0.6
+   ],
+   "color": "#FFB04A",
+   "reach": 5,
+   "strength": 0.7
+  }
+ ]
+}

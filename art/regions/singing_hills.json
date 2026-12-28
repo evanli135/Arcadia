@@ -1,0 +1,57 @@
+{
+ "name": "singing_hills",
+ "title": "Singing Hills: Pan",
+ "axes": "x east, y up, z south, in meters",
+ "eye": [
+  1,
+  8.3517,
+  23.5
+ ],
+ "look": [
+  1.2,
+  3.4,
+  -8
+ ],
+ "fov_degrees": 64,
+ "half_width": 66.0,
+ "landmark": {
+  "model": "pans_stone_pipes",
+  "at": [
+   2,
+   9.9579,
+   -20
+  ]
+ },
+ "sky": {
+  "top": "#3A7AE8",
+  "middle": "#7AB8F8",
+  "horizon": "#FFE8B0",
+  "stars": 0.0,
+  "cloud": {
+   "shaded": "#C8D8FA",
+   "lit": "#FFFFFF"
+  }
+ },
+ "sun": {
+  "direction": [
+   0.7769,
+   0.5667,
+   0.2742
+  ],
+  "seen_at": [
+   0.7769,
+   0.5667,
+   0.2742
+  ],
+  "disk_radians": 0.0,
+  "color": "#FFF6D0"
+ },
+ "ambient": "#8CA4EC",
+ "bounce": "#D8D05A",
+ "fog": {
+  "start": 80,
+  "end": 280,
+  "mist": 0.0
+ },
+ "lamps": []
+}

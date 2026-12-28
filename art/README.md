@@ -19,7 +19,7 @@ The game loads these through `client/src/glb.rs`. To add someone to the hamlet, 
 
 ## Regions
 
-Layouts live in `blender/arcadia/worlds.py`. A built `.glb` of each one is in `regions/` (about 37 MB in all; each repeats the models it uses). To rebuild them:
+Layouts live in `blender/arcadia/worlds.py`. A built `.glb` of each one is in `regions/` (about 37 MB in all; each repeats the models it uses). Beside it is a `.json` with what the model leaves out: camera, sky, sun, fog, lamps and the landmark to walk toward, already converted to the game's axes. To rebuild both:
 
     python3 art/blender/export_models.py
 
