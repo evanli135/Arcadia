@@ -2,5 +2,3 @@ __pycache__/
 *.blend
 *.blend1
 renders/
-# Built by blender/export_models.py. Each one repeats the models it uses.
-regions/
