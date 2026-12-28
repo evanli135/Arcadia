@@ -150,6 +150,9 @@ version = "0.1.0"
 [[package]]
 name = "hill-game"
 version = "0.1.0"
+dependencies = [
+ "glam",
+]
 
 [[package]]
 name = "image"

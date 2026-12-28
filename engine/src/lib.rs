@@ -7,7 +7,13 @@ impl Clock {
         self.0 as f32
     }
     pub fn advance(&mut self, seconds: f64) -> u32 {
-        self.0 += seconds.clamp(0., 0.25) * HZ as f64;
+        self.advance_at(seconds, HZ)
+    }
+    pub fn advance_physics(&mut self, seconds: f64) -> u32 {
+        self.advance_at(seconds, HZ * 2)
+    }
+    fn advance_at(&mut self, seconds: f64, hz: u32) -> u32 {
+        self.0 += seconds.clamp(0., 0.25) * hz as f64;
         let n = self.0.floor();
         self.0 -= n;
         n as u32

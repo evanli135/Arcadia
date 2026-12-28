@@ -141,7 +141,8 @@ pub fn bake(scene: &mut Batch) -> Texture2D {
             v.color = mix(
                 col,
                 rgb(0xffabb8),
-                ((v.position.length() - 15.) / 95.).clamp(0., 0.72),
+                ((v.position.length() - 15.) / 95.)
+                    .clamp(0., if v.position.x < -52. { 0.22 } else { 0.72 }),
             )
             .into();
         }

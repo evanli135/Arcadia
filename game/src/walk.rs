@@ -1,8 +1,12 @@
 pub fn ground(x: f32, z: f32) -> f32 {
-    0.38 * (x * 0.23 + z * 0.12).sin()
+    let inland = 0.38 * (x * 0.23 + z * 0.12).sin()
         + 0.32 * (z * 0.34).cos()
-        + 0.18 * (x * 0.45 - z * 0.21).sin()
-        - ((-x - 17.) * 0.75).clamp(0., 2.8)
+        + 0.18 * (x * 0.45 - z * 0.21).sin();
+    let distance = x - crate::ladon::BANK;
+    if distance <= 0. {
+        return crate::ladon::LEVEL + distance.max(-5.);
+    }
+    inland.min(crate::ladon::LEVEL + distance * 0.51)
 }
 pub fn path(z: f32) -> f32 {
     2.4 * (z * 0.18).sin()
@@ -16,7 +20,7 @@ impl Field {
         self.solids.push([x, z, w * 0.5 + 0.28, d * 0.5 + 0.28]);
     }
     fn clear(&self, x: f32, z: f32) -> bool {
-        (-17.8..=19.).contains(&x)
+        (-20.0..=19.).contains(&x)
             && z.abs() <= 21.
             && self
                 .solids
@@ -29,6 +33,7 @@ pub struct Walker {
     pub x: f32,
     pub z: f32,
     pub distance: f32,
+    pub dead_ticks: u16,
     vx: f32,
     vz: f32,
 }
@@ -38,13 +43,22 @@ impl Default for Walker {
             x: path(10.),
             z: 10.,
             distance: 0.,
+            dead_ticks: 0,
             vx: 0.,
             vz: 0.,
         }
     }
 }
+pub const RESPAWN_TICKS: u16 = 150;
 impl Walker {
     pub fn step(&mut self, field: &Field, dx: f32, dz: f32, run: bool, dt: f32) {
+        if self.dead_ticks > 0 {
+            self.dead_ticks -= 1;
+            if self.dead_ticks == 0 {
+                *self = Self::default();
+            }
+            return;
+        }
         let speed = if run { 5.6 } else { 3.35 };
         let k = 1. - (-14. * dt).exp();
         self.vx += (dx * speed - self.vx) * k;
@@ -60,6 +74,9 @@ impl Walker {
         } else {
             self.vz = 0.
         }
+        if self.x <= crate::ladon::BANK {
+            self.dead_ticks = RESPAWN_TICKS;
+        }
         self.distance += (x - self.x).hypot(z - self.z);
     }
 }
@@ -72,4 +89,21 @@ fn slides_along_wall() {
         p.step(&f, 0.6, -0.8, true, 1. / 60.);
     }
     assert!(p.z >= 7.78 && p.z < 7.9 && p.x > 5.);
+}
+#[test]
+fn entering_ladon_kills_and_respawns() {
+    let mut p = Walker::default();
+    let field = Field::default();
+    for _ in 0..300 {
+        p.step(&field, -1., 0., true, 1. / 60.);
+        if p.dead_ticks > 0 {
+            break;
+        }
+    }
+    assert_eq!(p.dead_ticks, 150);
+    assert!((crate::ladon::BANK - 0.1..=crate::ladon::BANK).contains(&p.x));
+    for _ in 0..150 {
+        p.step(&field, -1., 0., true, 1. / 60.);
+    }
+    assert_eq!((p.x, p.z, p.dead_ticks), (path(10.), 10., 0));
 }

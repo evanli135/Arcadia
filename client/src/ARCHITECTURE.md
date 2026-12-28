@@ -6,10 +6,12 @@ Use a fixed-step world with commands in and read-only snapshots out. MVC can org
 
 | File | Responsibility |
 |---|---|
-| engine/src/lib.rs | Accumulate time at 30 Hz and expose a fractional tick for interpolation |
+| engine/src/lib.rs | Accumulate time at 60 Hz for physics and 30 Hz for the legacy demo and expose a fractional tick for interpolation |
 | game/src/walk.rs | Continuous terrain height, path, solid footprints and movement with acceleration and sliding |
+| game/src/ladon.rs | Channel limits, shared wave height, flow and rigid crate dynamics |
+| client/src/river.rs and river.frag | Water grid, foam, cargo meshes and warning and death overlays |
 | game/src/lib.rs | Legacy turnip rules for client/examples/farm.rs |
-| client/src/main.rs | Input, two movement substeps per tick, interpolated eye position, look controls, preview capture and frame submission |
+| client/src/main.rs | Input, fixed physics steps, interpolated eye position, look controls, preview capture and frame submission |
 | client/src/wash.rs and wash.frag | Render at physical display resolution, supersample smaller windows and apply limited sharpening and paper texture before drawing UI |
 | client/src/geometry.rs | Reusable colored triangle batches and geometry helpers |
 | client/src/glb.rs | Read triangles and vertex colors from GLB models, without textures or animation |

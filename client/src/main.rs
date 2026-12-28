@@ -3,8 +3,10 @@ mod depth;
 mod geometry;
 mod glb;
 mod onkeion;
+mod river;
 mod wash;
-use hill_engine::{Clock, HZ};
+use hill_engine::Clock;
+use hill_game::ladon::STEP;
 use hill_game::walk::{Walker, ground};
 use macroquad::prelude::*;
 fn config() -> macroquad::conf::Conf {
@@ -18,7 +20,7 @@ fn config() -> macroquad::conf::Conf {
             ..Default::default()
         },
         draw_call_vertex_capacity: 60000,
-        draw_call_index_capacity: 60000,
+        draw_call_index_capacity: 120000,
         ..Default::default()
     }
 }
@@ -30,6 +32,11 @@ async fn main() {
     let heavens = onkeion::heavens::material();
     heavens.set_uniform("sun", onkeion::light::SUN.normalize());
     let mut wash = wash::Wash::new();
+    let mut river = hill_game::ladon::River::default();
+    let mut rapids = river::Rapids::new();
+    for _ in 0..540 {
+        river.step();
+    }
     let mut p = Walker::default();
     let mut last = p;
     let mut clock = Clock::default();
@@ -39,6 +46,21 @@ async fn main() {
     let cottage = preview && std::env::args().any(|a| a == "--cottage");
     let skyline = preview && std::env::args().any(|a| a == "--sky");
     let wheat = preview && std::env::args().any(|a| a == "--wheat");
+    let bank = preview && std::env::args().any(|a| a == "--river");
+    let death = preview && std::env::args().any(|a| a == "--death");
+    if death {
+        p.x = -17.2;
+        p.z = 0.;
+        for _ in 0..65 {
+            p.step(&scene.field, -1., 0., true, STEP);
+        }
+        assert!(p.dead_ticks > 0);
+        last = p;
+    }
+    if bank || death {
+        yaw = -1.57;
+        pitch = -0.17;
+    }
     if wheat {
         yaw = -0.115;
         pitch = 0.085;
@@ -68,21 +90,30 @@ async fn main() {
         let dir = (forward * axis(KeyCode::W, KeyCode::S)
             + forward.cross(Vec3::Y) * axis(KeyCode::D, KeyCode::A))
         .normalize_or_zero();
-        for _ in 0..clock.advance(dt as f64) * 2 {
+        for _ in 0..clock.advance_physics(dt as f64) {
+            river.step();
             last = p;
             p.step(
                 &scene.field,
                 dir.x,
                 dir.z,
                 is_key_down(KeyCode::LeftShift),
-                0.5 / HZ as f32,
+                STEP,
             );
+            if last.dead_ticks > 0 && p.dead_ticks == 0 {
+                last = p;
+                yaw = -0.18;
+                pitch = -0.09;
+                break;
+            }
         }
         let t = clock.fraction();
         let x = last.x + (p.x - last.x) * t;
         let z = last.z + (p.z - last.z) * t;
         let stride = last.distance + (p.distance - last.distance) * t;
-        let (x, z) = if wheat {
+        let (x, z) = if bank {
+            (-17.2, 0.)
+        } else if wheat {
             (5.6, 7.1)
         } else if cottage {
             (-0.25, 3.4)
@@ -122,12 +153,18 @@ async fn main() {
         scene.mesh.draw();
         gl_use_default_material();
         scene.glow.draw();
+        rapids.draw(&river);
         onkeion::offering(time).draw();
         breeze::pollen(time, eye, view).draw();
         set_default_camera();
         wash.present();
+        river::overlay(x, p.dead_ticks);
         if preview {
-            get_screen_data().export_png(if wheat {
+            get_screen_data().export_png(if death {
+                "death.png"
+            } else if bank {
+                "river.png"
+            } else if wheat {
                 "wheat.png"
             } else if skyline {
                 "sky.png"
@@ -138,7 +175,7 @@ async fn main() {
             });
             break;
         }
-        if !captured {
+        if !captured && p.dead_ticks == 0 {
             draw_rectangle(
                 18.,
                 screen_height() - 55.,

@@ -16,7 +16,11 @@ fn road(x: f32, z: f32) -> f32 {
 }
 fn land(m: &mut Batch) {
     let point = |i: i32, j: i32| {
-        let x = i as f32 * 0.4;
+        let x = if i == -48 {
+            hill_game::ladon::BANK
+        } else {
+            i as f32 * 0.4
+        };
         let z = j as f32 * 0.4;
         let p = base(x, z);
         let t = (road(x, z) - 1.05 + 0.11 * (x * 4. + z * 2.).sin()).clamp(0., 1.);
@@ -27,8 +31,8 @@ fn land(m: &mut Batch) {
         );
         (p, mix(rgb(0xe9a46d), grass, t))
     };
-    for i in -63..80 {
-        for j in -80..80 {
+    for i in -48..80 {
+        for j in -110..110 {
             let (a, b, c, d) = (
                 point(i, j),
                 point(i + 1, j),
@@ -42,19 +46,39 @@ fn land(m: &mut Batch) {
     for i in 0..48 {
         let a = dir(i as f32 * 0.131);
         m.crown(
-            a * (55. + rnd() * 12.) - Y * 3.,
+            a * (if a.x < -0.31 { 83. } else { 55. } + rnd() * 12.) - Y * 3.,
             vec3(19., 9. + rnd() * 15., 18.),
             if i % 2 == 0 { 0x985caf } else { 0x624198 },
         );
-        m.crown(a * 39. - Y * 3., vec3(13., 6. + rnd() * 6., 11.), 0x41675d);
+        m.crown(
+            a * (if a.x < -0.31 { 72. } else { 39. }) - Y * 3.,
+            vec3(13., 6. + rnd() * 6., 11.),
+            0x41675d,
+        );
     }
-    m.block(vec3(-24., -1.62, 0.), vec3(15., 0.1, 64.), 0x36babc);
-    for _ in 0..600 {
-        let p = vec3(-19. - rnd() * 10., -1.56, rnd() * 54. - 27.);
-        m.moving_face(
-            [p, p + X * rnd(), p + Z * 0.08],
-            [rgb(0xa2ede0); 3],
-            [vec2(-1., p.x * 3. + p.z * 4.); 3],
+    // Leave the channel open between two rocky headlands.
+    for sign in [-1., 1.] {
+        for i in 0..9 {
+            let x = -18. - i as f32 * 5.;
+            m.crown(
+                vec3(x, 0., sign * (43. + rnd() * 6.)),
+                vec3(7., 5. + rnd() * 7., 9.),
+                0x655777,
+            );
+        }
+    }
+    m.block(vec3(-65., -2., 0.), vec3(21., 3., 106.), 0x827261);
+    m.block(vec3(-64., -0.52, 0.), vec3(17., 0.38, 104.), 0x89a94a);
+    for i in 0..110 {
+        let z = i as f32 * 0.86 - 47.;
+        let a = vec3(-56. - rnd() * 6., -0.5, z);
+        m.crown(a + Z * 0.3, vec3(1.5, 0.6 + rnd(), 1.3), 0x857c82);
+        let h = 3. + rnd() * 5.;
+        m.rod(a, a + Y * h, 0.24, 0.11, 0x733e34);
+        m.crown(
+            a + Y * h,
+            vec3(1.6, h * 0.76, 1.5),
+            if i % 3 == 0 { 0x437e70 } else { 0x285f60 },
         );
     }
 }
@@ -189,7 +213,7 @@ fn solids(m: &mut Batch, f: &mut Field) {
         (15., 0.),
         (-8., 18.),
         (4., -16.),
-        (-10., 2.),
+        (-10., 4.),
         (13., 8.),
     ] {
         tree(m, f, x, z, false);
@@ -203,7 +227,9 @@ fn solids(m: &mut Batch, f: &mut Field) {
     for i in 0..18 {
         let x = -16. + rnd() * 2.;
         let z = i as f32 * 2.6 - 22.;
-        tree(m, f, x, z, i % 5 != 0);
+        if (z - 1.45).abs() > 1.5 {
+            tree(m, f, x, z, i % 5 != 0);
+        }
     }
     for i in 0..9 {
         let a = base(3.5 + i as f32 * 1.15, 0.9);
@@ -232,3 +258,41 @@ fn solids(m: &mut Batch, f: &mut Field) {
     }
 }
 pub use village::offering;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hill_game::{
+        ladon::STEP,
+        walk::{RESPAWN_TICKS, Walker},
+    };
+    #[test]
+    fn walk_from_spawn_to_ladon_and_respawn() {
+        let mut field = Field::default();
+        let mut mesh = Batch::default();
+        rand::srand(82);
+        land(&mut mesh);
+        solids(&mut mesh, &mut field);
+        residents::place(&mut mesh, &mut field, false);
+        let mut player = Walker::default();
+        let spawn = (player.x, player.z);
+        for _ in 0..180 {
+            if player.z <= 1.45 {
+                break;
+            }
+            player.step(&field, 0., -1., true, STEP);
+        }
+        for _ in 0..300 {
+            player.step(&field, -1., 0., true, STEP);
+            if player.dead_ticks > 0 {
+                break;
+            }
+        }
+        assert_eq!(player.dead_ticks, RESPAWN_TICKS);
+        for _ in 0..RESPAWN_TICKS {
+            player.step(&field, -1., 0., true, STEP);
+        }
+        assert_eq!((player.x, player.z), spawn);
+        assert_eq!(player.dead_ticks, 0);
+    }
+}

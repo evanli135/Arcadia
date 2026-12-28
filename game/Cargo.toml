@@ -5,3 +5,4 @@ edition = "2024"
 publish = false
 
 [dependencies]
+glam = "0.27"
