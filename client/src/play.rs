@@ -7,7 +7,7 @@ use crate::scene::Scene;
 use hill_game::atlas::{self, Side};
 use hill_game::health::{FULL, Health};
 use hill_game::raid::{Event, Kind, Raid};
-use hill_game::tale::{Chapter, Cue, Deed, GOLDEN_GROWTH, GROWTH, Gate, PLOTS, Plot, Tale, Who};
+use hill_game::tale::{Chapter, Cue, Deed, GOLDEN_GROWTH, Gate, PLOTS, Plot, Tale, Who};
 use hill_game::trial::{Hunt, Trial};
 use hill_game::walk::{Field, Walker};
 use macroquad::prelude::*;
@@ -39,7 +39,7 @@ struct Props {
     spots: Vec<(Deed, (f32, f32), f32)>,
     /// Soil for every plot, then each plot as a sprout, half grown and ripe.
     soil: Batch,
-    crops: Vec<[Batch; 6]>,
+    crops: Vec<[Batch; 18]>,
     /// The east gate's doors: open, shut and broken.
     doors: Vec<Batch>,
     lit: Batch,
@@ -219,17 +219,37 @@ impl Play {
                     props
                         .soil
                         .block(foot + vec3(0., 0.06, 0.), vec3(1.05, 0.12, 1.05), 0x6a3c2c);
+                    // Three stages for each crop in the order of `Crop`, then
+                    // the undying wheat.
                     let stages = [
                         model!("crops/barley_1"),
                         model!("crops/barley_2"),
                         model!("crops/barley_3"),
+                        model!("crops/wheat_1"),
+                        model!("crops/wheat_2"),
+                        model!("crops/wheat_3"),
+                        model!("crops/grape_1"),
+                        model!("crops/grape_2"),
+                        model!("crops/grape_3"),
+                        model!("crops/olive_1"),
+                        model!("crops/olive_2"),
+                        model!("crops/olive_3"),
+                        model!("crops/pomegranate_1"),
+                        model!("crops/pomegranate_2"),
+                        model!("crops/pomegranate_3"),
                         model!("crops/ambrosial_wheat_1"),
                         model!("crops/ambrosial_wheat_2"),
                         model!("crops/ambrosial_wheat_3"),
                     ];
                     props.crops.push(stages.map(|file: &[u8]| {
                         let (mut lit, mut glow) = (Batch::default(), Batch::default());
-                        for k in 0..9 {
+                        // Grain stands nine to a plot. A vine or a tree is one.
+                        let tall = glb::load(file)
+                            .expect("a model from art/models")
+                            .iter()
+                            .flat_map(|t| t.points)
+                            .any(|p| p.y > 1.4);
+                        for k in if tall { 4..5 } else { 0..9 } {
                             let offset = vec3((k % 3) as f32 - 1., 0., (k / 3) as f32 - 1.) * 0.33;
                             let at = foot + offset + vec3(0., 0.1, 0.);
                             stand(&mut lit, &mut glow, file, at, k as f32 * 1.9, scene);
@@ -455,15 +475,17 @@ impl Play {
         }
         self.props.soil.draw();
         self.props.lit.draw();
-        for (plot, stages) in self.tale.plots.iter().zip(&self.props.crops) {
-            match plot {
+        for (i, stages) in self.props.crops.iter().enumerate() {
+            let crop = self.tale.sown[i];
+            let first = crop as usize * 3;
+            match self.tale.plots[i] {
                 Plot::Bare => {}
-                Plot::Growing(age) if *age < GROWTH / 2 => stages[0].draw(),
-                Plot::Growing(_) => stages[1].draw(),
-                Plot::Ripe => stages[2].draw(),
-                Plot::Golden(age) if *age < GOLDEN_GROWTH / 2 => stages[3].draw(),
-                Plot::Golden(_) => stages[4].draw(),
-                Plot::GoldenRipe => stages[5].draw(),
+                Plot::Growing(age) if age < crop.growth() / 2 => stages[first].draw(),
+                Plot::Growing(_) => stages[first + 1].draw(),
+                Plot::Ripe => stages[first + 2].draw(),
+                Plot::Golden(age) if age < GOLDEN_GROWTH / 2 => stages[15].draw(),
+                Plot::Golden(_) => stages[16].draw(),
+                Plot::GoldenRipe => stages[17].draw(),
             }
         }
         for (i, lump) in self.props.ore.iter().enumerate() {
@@ -482,8 +504,9 @@ impl Play {
         let panel = Color::new(0.08, 0.06, 0.1, 0.88);
         let purse = self.tale.purse;
         let purse = format!(
-            "Seed {}    Barley {}    Drachmae {}{}{}{}{}",
+            "Seed {} ({})    Harvest {}    Drachmae {}{}{}{}{}",
             purse.seeds,
+            self.tale.seed.name(),
             purse.sheaves,
             purse.drachmae,
             match (self.tale.forged, purse.sword) {

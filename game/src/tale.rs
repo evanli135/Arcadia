@@ -32,6 +32,47 @@ pub const THANKS: u32 = 10;
 /// How long a spoken line stays up, in ticks.
 const HEARD: u32 = 9 * hill_engine::PHYSICS_HZ;
 
+/// What can be sown. Ploutos stocks better seed as the gods come round:
+/// each kind takes longer, costs more, and fills more baskets.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Crop {
+    #[default]
+    Barley,
+    Wheat,
+    Grape,
+    Olive,
+    Pomegranate,
+}
+
+pub const CROPS: [Crop; 5] = [
+    Crop::Barley,
+    Crop::Wheat,
+    Crop::Grape,
+    Crop::Olive,
+    Crop::Pomegranate,
+];
+
+impl Crop {
+    pub fn name(self) -> &'static str {
+        ["barley", "wheat", "grapes", "olives", "pomegranates"][self as usize]
+    }
+    /// Ticks from sowing to ripe.
+    pub fn growth(self) -> u32 {
+        [25, 30, 38, 46, 55][self as usize] * hill_engine::PHYSICS_HZ
+    }
+    /// Baskets one plot gives. Ploutos pays `PRICE` for each.
+    pub fn harvest(self) -> u32 {
+        [YIELD, 3, 5, 7, 10][self as usize]
+    }
+    pub fn seed_cost(self) -> u32 {
+        [SEED_COST, 2, 3, 4, 6][self as usize]
+    }
+    /// The best kind Ploutos stocks after this many trials.
+    pub fn stocked(trials: usize) -> Self {
+        CROPS[[0, 1, 2, 3, 3, 4][trials.min(5)]]
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Plot {
     #[default]
@@ -180,6 +221,7 @@ pub enum Cue {
     Sale,
     SeedBought,
     NothingToSell,
+    NewSeed,
     Report,
     Blessing,
     Wolf,
@@ -227,7 +269,7 @@ pub enum Cue {
     WonFallow,
 }
 
-pub const CUES: [Cue; 56] = {
+pub const CUES: [Cue; 57] = {
     use Cue::*;
     [
         Welcome,
@@ -241,6 +283,7 @@ pub const CUES: [Cue; 56] = {
         Sale,
         SeedBought,
         NothingToSell,
+        NewSeed,
         Report,
         Blessing,
         Wolf,
@@ -304,7 +347,11 @@ pub fn say(cue: Cue) -> Line {
             "Demeter",
             "Barley wants patience. It ripens while you watch the road.",
         ),
-        Ripe => ("", "The barley is ripe."),
+        Ripe => ("", "The field is ripe."),
+        NewSeed => (
+            "Ploutos",
+            "The gods speak well of you, so my horn gives better. New seed. I have changed what you were carrying for it too. It is slower, and worth the wait.",
+        ),
         Reaped => (
             "Demeter",
             "Carry it east through the gate and across Asphodel Vale to Thelpusa. My son Ploutos keeps the market there.",
@@ -492,6 +539,9 @@ pub struct Tale {
     pub chapter: Chapter,
     pub purse: Purse,
     pub plots: [Plot; PLOTS],
+    /// What was last sown in each plot, and the kind of seed in the purse.
+    pub sown: [Crop; PLOTS],
+    pub seed: Crop,
     pub gate: Gate,
     /// Monsters driven off so far.
     pub driven: u32,
@@ -599,6 +649,15 @@ impl Tale {
         self.purse.sheaves = 0;
         self.speak(Cue::Fell);
     }
+    /// The best seed Ploutos has that the purse can pay for, if any.
+    fn stock(&self) -> Option<Crop> {
+        let best = Crop::stocked(self.trials_done()) as usize;
+        CROPS[..=best]
+            .iter()
+            .rev()
+            .copied()
+            .find(|c| c.seed_cost() <= self.purse.drachmae)
+    }
     fn wants_sword(&self) -> bool {
         !self.purse.sword && !self.forged && self.purse.drachmae >= SWORD_COST
     }
@@ -639,7 +698,7 @@ impl Tale {
             .collect();
         let p = self.purse;
         format!(
-            "arcadia 3\nchapter {}\npurse {} {} {}\nflags {} {} {} {} {}\ngate {}\nmet {}\ndriven {}\ntrials {} {} {} {} {}\nplots {}\narmor {}\n",
+            "arcadia 3\nchapter {}\npurse {} {} {}\nflags {} {} {} {} {}\ngate {}\nmet {}\ndriven {}\ntrials {} {} {} {} {}\nplots {}\narmor {}\ncrops {} {}\n",
             CHAPTERS
                 .iter()
                 .position(|c| *c == self.chapter)
@@ -661,7 +720,9 @@ impl Tale {
             self.mined,
             self.forged as u8,
             plots.join(" "),
-            self.armor as u8
+            self.armor as u8,
+            self.sown.map(|c| (c as usize).to_string()).join(" "),
+            self.seed as usize
         )
     }
 
@@ -706,7 +767,7 @@ impl Tale {
                 "ripe" => Plot::Ripe,
                 "gold" => Plot::GoldenRipe,
                 w if w.starts_with('g') => Plot::Golden(age(&w[1..], GOLDEN_GROWTH)?),
-                w => Plot::Growing(age(w, GROWTH)?),
+                w => Plot::Growing(age(w, Crop::Pomegranate.growth())?),
             };
         }
         // Saves from before armor end at the plots.
@@ -716,6 +777,28 @@ impl Tale {
             Some("armor 1") => true,
             Some(_) => return None,
         };
+        // Saves from before the other crops end at the armor: all barley.
+        let (mut sown, mut seed) = ([Crop::Barley; PLOTS], Crop::Barley);
+        if let Some(line) = lines.next() {
+            let kinds: Vec<Crop> = line
+                .strip_prefix("crops ")?
+                .split(' ')
+                .map(|w| CROPS.get(w.parse::<usize>().ok()?).copied())
+                .collect::<Option<_>>()?;
+            if kinds.len() != PLOTS + 1 {
+                return None;
+            }
+            sown.copy_from_slice(&kinds[..PLOTS]);
+            seed = kinds[PLOTS];
+        }
+        // A plot cannot be older than its crop takes to ripen.
+        if plots
+            .iter()
+            .zip(sown)
+            .any(|(p, c)| matches!(p, Plot::Growing(a) if *a >= c.growth()))
+        {
+            return None;
+        }
         Some(Self {
             chapter,
             purse: Purse {
@@ -727,6 +810,8 @@ impl Tale {
                 ambrosia: flags[2] == 1,
             },
             plots,
+            sown,
+            seed,
             gate,
             driven,
             met,
@@ -754,11 +839,11 @@ impl Tale {
     /// One physics tick: crops grow and the spoken line fades.
     pub fn tick(&mut self) {
         let (mut ripened, mut gold) = (false, false);
-        for plot in &mut self.plots {
+        for (plot, crop) in self.plots.iter_mut().zip(self.sown) {
             match plot {
                 Plot::Growing(age) => {
                     *age += 1;
-                    if *age >= GROWTH {
+                    if *age >= crop.growth() {
                         *plot = Plot::Ripe;
                         ripened = true;
                     }
@@ -817,7 +902,7 @@ impl Tale {
         let fixed = |words: &str| Some(words.to_string());
         match deed {
             Deed::Greet(Who::Ploutos) if self.purse.sheaves > 0 => {
-                fixed("Sell your barley to Ploutos")
+                fixed("Sell your harvest to Ploutos")
             }
             Deed::Greet(Who::Ploutos) if self.wants_sword() => {
                 fixed("Buy a bronze sword from Ploutos for 20 drachmae")
@@ -825,17 +910,19 @@ impl Tale {
             Deed::Greet(Who::Ploutos) if self.wants_armor() => {
                 fixed("Buy a bronze breastplate from Ploutos for 30 drachmae")
             }
-            Deed::Greet(Who::Ploutos) if self.purse.drachmae >= SEED_COST => {
-                fixed("Buy barley seed from Ploutos")
-            }
+            Deed::Greet(Who::Ploutos) if self.stock().is_some() => self
+                .stock()
+                .map(|c| format!("Buy seed for {} from Ploutos", c.name())),
             Deed::Greet(who) => Some(format!("Speak with {}", who.name())),
             Deed::Mine(i) if self.pickaxe && self.ore_left(i) => fixed("Mine the ore"),
             Deed::Mine(_) => None,
             Deed::Sow(i) if self.plots[i] != Plot::Bare => None,
             Deed::Sow(_) if self.purse.golden_seed => fixed("Sow the undying seed"),
-            Deed::Sow(_) if self.purse.seeds > 0 => fixed("Sow barley"),
+            Deed::Sow(_) if self.purse.seeds > 0 => Some(format!("Sow {}", self.seed.name())),
             Deed::Sow(_) => None,
-            Deed::Reap(i) if self.plots[i] == Plot::Ripe => fixed("Reap the barley"),
+            Deed::Reap(i) if self.plots[i] == Plot::Ripe => {
+                Some(format!("Reap the {}", self.sown[i].name()))
+            }
             Deed::Reap(i) if self.plots[i] == Plot::GoldenRipe => fixed("Reap the undying wheat"),
             Deed::Reap(_) => None,
             Deed::Gate => match self.gate {
@@ -905,13 +992,18 @@ impl Tale {
                     self.purse.drachmae -= ARMOR_COST;
                     self.armor = true;
                     Cue::ArmorBought
-                } else if self.purse.drachmae >= SEED_COST {
+                } else if let Some(crop) = self.stock() {
                     // Buys enough to fill the plots, or what the purse allows.
+                    // Seed already in the purse is changed for the new kind.
                     let want = (PLOTS as u32).saturating_sub(self.purse.seeds).max(1);
-                    let bought = want.min(self.purse.drachmae / SEED_COST);
-                    self.purse.drachmae -= bought * SEED_COST;
+                    let bought = want.min(self.purse.drachmae / crop.seed_cost());
+                    self.purse.drachmae -= bought * crop.seed_cost();
                     self.purse.seeds += bought;
-                    Cue::SeedBought
+                    if std::mem::replace(&mut self.seed, crop) != crop {
+                        Cue::NewSeed
+                    } else {
+                        Cue::SeedBought
+                    }
                 } else {
                     Cue::NothingToSell
                 }
@@ -966,6 +1058,7 @@ impl Tale {
             Deed::Sow(i) => {
                 self.purse.seeds -= 1;
                 self.plots[i] = Plot::Growing(0);
+                self.sown[i] = self.seed;
                 if self.chapter != Chapter::Sowing {
                     return None;
                 }
@@ -984,7 +1077,7 @@ impl Tale {
             }
             Deed::Reap(i) => {
                 self.plots[i] = Plot::Bare;
-                self.purse.sheaves += YIELD;
+                self.purse.sheaves += self.sown[i].harvest();
                 if self.chapter != Chapter::Reaping || self.plots.iter().any(|p| *p != Plot::Bare) {
                     return None;
                 }
@@ -1120,7 +1213,7 @@ mod tests {
             "arcadia 9\n",
             &saved.replace("plots", "plot"),
             &saved.replace("chapter 1", "chapter 99"),
-            &saved[..saved.len() - 20],
+            &saved[..saved.len() - 45],
         ] {
             assert!(Tale::load(bad).is_none(), "{bad:?}");
         }
@@ -1234,8 +1327,8 @@ mod tests {
         // Armor is kept in the save, and a save from before armor still reads.
         let saved = t.save();
         assert!(Tale::load(&saved).unwrap().armor);
-        let older = saved.replace("armor 1\n", "");
-        assert!(!Tale::load(&older).unwrap().armor);
+        let older = &saved[..saved.find("armor").unwrap()];
+        assert!(!Tale::load(older).unwrap().armor);
         // With the forged sword in hand, Ploutos no longer offers his.
         let mut t = Tale {
             forged: true,
@@ -1243,6 +1336,62 @@ mod tests {
         };
         t.purse.drachmae = SWORD_COST;
         assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::SeedBought));
+    }
+
+    #[test]
+    fn better_seed_comes_with_the_gods_favor_and_pays_more() {
+        assert_eq!(Crop::stocked(0), Crop::Barley);
+        assert_eq!(Crop::stocked(5), Crop::Pomegranate);
+        // Every kind earns more a plot than the one before, even counting
+        // its seed, and takes longer.
+        for pair in CROPS.windows(2) {
+            let profit = |c: Crop| c.harvest() * PRICE - c.seed_cost();
+            assert!(profit(pair[1]) > profit(pair[0]) && pair[1].growth() > pair[0].growth());
+        }
+        let mut t = Tale::default();
+        t.purse.seeds = 2;
+        t.purse.drachmae = 3;
+        t.won(Trial::Hills);
+        let silver = t.purse.drachmae;
+        // Wheat now. The two barley seeds in the purse are changed for it.
+        assert_eq!(
+            t.offer(Deed::Greet(Who::Ploutos)).as_deref(),
+            Some("Buy seed for wheat from Ploutos")
+        );
+        assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::NewSeed));
+        assert_eq!(
+            (t.seed, t.purse.seeds, t.purse.drachmae),
+            (Crop::Wheat, 6, silver - 8)
+        );
+        assert_eq!(t.offer(Deed::Sow(0)).as_deref(), Some("Sow wheat"));
+        t.act(Deed::Sow(0));
+        for _ in 0..Crop::Barley.growth() {
+            t.tick();
+        }
+        assert_eq!(t.plots[0], Plot::Growing(Crop::Barley.growth()));
+        for _ in Crop::Barley.growth()..Crop::Wheat.growth() {
+            t.tick();
+        }
+        assert_eq!(t.offer(Deed::Reap(0)).as_deref(), Some("Reap the wheat"));
+        // The crop in the ground and the seed in the purse survive a save.
+        let back = Tale::load(&t.save()).unwrap();
+        assert_eq!(
+            (back.sown[0], back.seed, back.plots[0]),
+            (Crop::Wheat, Crop::Wheat, Plot::Ripe)
+        );
+        t.act(Deed::Reap(0));
+        assert_eq!(t.purse.sheaves, 3);
+        // A poor purse is sold the best it can pay for.
+        t.purse.drachmae = 1;
+        t.purse.sheaves = 0;
+        assert_eq!(
+            t.offer(Deed::Greet(Who::Ploutos)).as_deref(),
+            Some("Buy seed for barley from Ploutos")
+        );
+        // A save from before the other crops reads as barley.
+        let saved = Tale::default().save();
+        let older = &saved[..saved.find("crops").unwrap()];
+        assert_eq!(Tale::load(older).unwrap().seed, Crop::Barley);
     }
 
     #[test]

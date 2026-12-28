@@ -26,6 +26,18 @@ The second act begins once you have driven a monster off. Demeter first asks you
 
 These foes keep their ground until you come within about eleven meters, then chase you, and are tougher than the ones that raid the village. Each trial pays ten drachmae. With all five done, Demeter sends you down the south road to the Sunless Garden, where her veiled daughter gives you one undying seed. Sow it, guard the village for the fifty seconds it takes to ripen, reap it and bring it to Demeter. That ends the story and the raids. The other gods, one in each region, give a few drachmae the first time you speak with them.
 
+Ploutos stocks better seed as the gods come round to you. Each kind takes longer and costs more, and fills more baskets, which he buys at three drachmae each:
+
+| Trials done | Seed | Ripens in | Seed costs | Baskets a plot |
+|---|---|---|---|---|
+| 0 | Barley | 25 s | 1 | 2 |
+| 1 | Wheat | 30 s | 2 | 3 |
+| 2 | Grapes | 38 s | 3 | 5 |
+| 3 | Olives | 46 s | 4 | 7 |
+| 5 | Pomegranates | 55 s | 6 | 10 |
+
+He sells the best kind you can pay for, and changes any seed you are carrying for it.
+
 You have five hearts, shown under the purse. A monster's touch costs one, at most once a second, and the screen's edge flashes red. Left alone for six seconds you mend half a heart every two. At no hearts you fall: you wake in front of Demeter with full health and lose any barley you were carrying. Ploutos sells a bronze breastplate for 30 drachmae, once you have a sword, that halves each hurt. Drowning in the Ladon is separate and works as before.
 
 Progress is written to `arcadia.save` in the folder the game is run from. Start over with `./hill run -- --new`.
