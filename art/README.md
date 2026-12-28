@@ -1,6 +1,6 @@
 # Arcadia art kit
 
-236 low poly models and nine region layouts, styled to match the painted look of the game's opening view: honey sun, indigo shade, lapis and gold.
+269 low poly models and nine region layouts, styled to match the painted look of the game's opening view: honey sun, indigo shade, lapis and gold.
 
 ![Onkeion](previews/onkeion.jpg)
 
@@ -8,7 +8,7 @@ The game loads these through `client/src/glb.rs`. To add someone to the hamlet, 
 
 ## Models
 
-`models/` has one `.glb` per model. Crops come in growth stages `_1`, `_2` and `_3`.
+`models/` has one `.glb` per model. Each crop comes as `_seeds`, a clay dish heaped with what is sown, and in growth stages `_1`, `_2` and `_3`. Seeds are drawn several times life size so they read in the hand. Garlic is cloves, crocus is corms, hyacinth is bulbs, and olive is pits.
 
 - One meter per unit, Y up, pivot at ground level. Hand tools pivot at the grip.
 - Creatures and characters face +Z.

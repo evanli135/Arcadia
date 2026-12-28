@@ -848,8 +848,77 @@ CROPS = [wheat, barley, millet, onion, leek, garlic, cabbage, cucumber, lentil, 
          ambrosial_wheat, moonflower, golden_apple]
 
 
+# -- seeds ------------------------------------------------------------------
+# What goes into the ground for each crop: (dark, light, (length, width, height) in meters, how many, glow).
+# Real seeds are specks, so these are drawn several times life size to read in the hand.
+SEEDS = {
+    "wheat": ("#C8862A", "#FFD86A", (.05, .022, .02), 26, None),
+    "barley": ("#B8964A", "#FBE7A8", (.055, .02, .018), 26, None),
+    "millet": ("#D8742A", "#FFC05A", (.02, .02, .018), 44, None),
+    "onion": ("#1A1420", "#4A3A5A", (.02, .017, .014), 40, None),
+    "leek": ("#20182A", "#5A4A6A", (.022, .016, .013), 40, None),
+    "garlic": ("#D0B0DC", "#FFFFFF", (.06, .035, .035), 9, None),             # planted as cloves
+    "cabbage": ("#5A2E22", "#A0563A", (.019, .019, .019), 40, None),
+    "cucumber": ("#E0C890", "#FFF6D8", (.05, .024, .009), 20, None),
+    "lentil": ("#B8582A", "#F0A060", (.034, .034, .011), 30, None),
+    "chickpea": ("#C8A45A", "#F8E0A8", (.042, .038, .038), 18, None),
+    "broad_bean": ("#8A9A4A", "#E0D890", (.075, .05, .022), 10, None),
+    "fig": ("#B8903A", "#F0D080", (.016, .016, .014), 48, None),
+    "apple": ("#3A1A14", "#8A4A2A", (.045, .026, .014), 14, None),
+    "pear": ("#2A1410", "#6A3A22", (.05, .024, .014), 14, None),
+    "pomegranate": ("#A00A2A", "#FF5A6A", (.04, .03, .028), 22, None),       # arils, the seed in its jewel
+    "grape": ("#4A2A1A", "#A06A3A", (.036, .022, .02), 18, None),
+    "melon": ("#D8B878", "#FFF0C8", (.055, .028, .009), 18, None),
+    "olive": ("#5A3A2A", "#B08A5A", (.065, .032, .03), 10, None),            # pits
+    "almond": ("#9A5A2A", "#E8B070", (.085, .05, .026), 8, None),
+    "walnut": ("#7A4A2A", "#D09A5A", (.075, .068, .066), 6, None),
+    "thyme": ("#2A2018", "#6A5A40", (.014, .014, .012), 54, None),
+    "oregano": ("#3A2A18", "#8A6A40", (.014, .014, .012), 54, None),
+    "mint": ("#241A14", "#5A4630", (.015, .013, .012), 54, None),
+    "sage": ("#2A1E2A", "#6A5070", (.026, .022, .02), 30, None),
+    "poppy": ("#4A5A7A", "#A8B8D8", (.014, .014, .012), 60, None),
+    "crocus": ("#8A4A1E", "#F0A04A", (.06, .06, .045), 7, None),              # corms
+    "iris": ("#7A3A1A", "#D08040", (.04, .04, .014), 16, None),
+    "hyacinth": ("#5A2A8A", "#C08AE8", (.06, .06, .055), 7, None),            # bulbs
+    "flax": ("#6A3A14", "#D08A3A", (.04, .022, .008), 30, None),
+    "madder": ("#1A1018", "#5A2A3A", (.028, .026, .024), 26, None),
+    "ambrosial_wheat": ("#FFB52E", "#FFF3B0", (.055, .024, .022), 22, "#FFE98A"),
+    "moonflower": ("#B8C8F0", "#FFFFFF", (.036, .03, .026), 18, "#E8F4FF"),
+    "golden_apple": ("#C88A1E", "#FFE27A", (.05, .028, .016), 10, "#FFD84A"),
+}
+
+
+def seeds(name):
+    """A shallow clay dish heaped with one crop's seeds, about a hand across."""
+    lo, hi, (length, width, height), n, glow = SEEDS[name]
+    m = Model(name + "_seeds")
+    m.loft([((0, 0, 0), .1, .1), ((0, 0, .012), .135, .135), ((0, 0, .05), .17, .17), ((0, 0, .056), .158, .158), ((0, 0, .03), .125, .125)],
+           10, "#8A3A24", "#F0905A")
+    # Specks would vanish at arm's length, so nothing is drawn smaller than a pea.
+    k = max(1.0, .03/max(length, width))
+    length, width, height = length*k, width*k, max(height*k, .016)
+    big = max(length, width)
+    n = max(5, min(n, int(.04/(length*width))))
+    reach = .125 - big*.5
+    for i in range(n):
+        r = reach*math.sqrt((i + .5)/n)                    # even spread over a disk, heaped in the middle
+        a = i*2.39996
+        turn = m.rng.uniform(0, math.pi)
+        ca, sa = abs(math.cos(turn)), abs(math.sin(turn))
+        at = (r*math.cos(a), r*math.sin(a), .03 + .05*(1 - (r/reach)**2) + height*.35 + m.rng.uniform(0, .006))
+        shape = (length*.5*ca + width*.5*sa, length*.5*sa + width*.5*ca, height*.5)
+        if glow and i % 3 == 0:
+            m.ball(at, shape, glow, sides=5, glow=True)
+        else:
+            m.ball(at, shape, mix(lo, hi, m.rng.uniform(0, .4)), hi, sides=5)
+    # A dark heap under the seeds, so the gaps between them read as shadow, not as clay.
+    m.loft([((0, 0, .028), .125, .125), ((0, 0, .055), .09, .09), ((0, 0, .074), .04, .04), ((0, 0, .078), 0, 0)], 10, mix(lo, "#2A1420", .55), lo)
+    return m
+
+
 def crops():
-    return [f(g) for f in CROPS for g in (1, 2, 3)]
+    """Every crop as seeds, then its three growth stages."""
+    return [m for f in CROPS for m in [seeds(f(1).name[:-2])] + [f(g) for g in (1, 2, 3)]]
 
 
 def wild():
