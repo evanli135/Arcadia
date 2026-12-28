@@ -4,9 +4,18 @@ pub const BANK: f32 = -19.;
 pub const FAR: f32 = -55.;
 pub const LEVEL: f32 = -1.15;
 pub const SIDE: f32 = 1.18;
-pub const STEP: f32 = 1. / 60.;
+pub use hill_engine::PHYSICS_STEP as STEP;
 pub const FLOW: f32 = 6.;
-const PERIOD: u32 = 360;
+pub const REACH: f32 = 110.;
+pub const DOCK_Z: f32 = 5.6;
+pub const DOCK_END: f32 = BANK - 5.;
+pub const DOCK_START: f32 = BANK + 2.;
+pub const HALF_WIDTH: f32 = 1.1;
+pub const DECK: f32 = LEVEL + 0.60;
+pub fn on_dock(x: f32, z: f32) -> bool {
+    (DOCK_END..=DOCK_START).contains(&x) && (z - DOCK_Z).abs() <= HALF_WIDTH
+}
+const PERIOD: u32 = 6 * hill_engine::PHYSICS_HZ;
 
 pub fn height(x: f32, z: f32, t: f32) -> f32 {
     let fade = ((BANK - x).min(x - FAR) * 0.6).clamp(0., 1.);
@@ -30,6 +39,7 @@ fn current(p: Vec3, t: f32) -> Vec3 {
     )
 }
 
+#[derive(Clone)]
 pub struct DriftBox {
     pub center: Vec3,
     pub rotation: Quat,
@@ -39,7 +49,7 @@ pub struct DriftBox {
 impl DriftBox {
     fn new(x: f32) -> Self {
         Self {
-            center: vec3(x, LEVEL - 3., -52.),
+            center: vec3(x, LEVEL - 3., -REACH + 2.),
             rotation: Quat::from_rotation_y(x),
             velocity: Vec3::ZERO,
             spin: Vec3::ZERO,
@@ -71,7 +81,7 @@ impl DriftBox {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct River {
     pub boxes: Vec<DriftBox>,
     ticks: u64,
@@ -84,13 +94,13 @@ impl River {
         if self.ticks.is_multiple_of(PERIOD as u64) {
             let lane = (self.ticks / PERIOD as u64) % 3;
             self.boxes
-                .push(DriftBox::new([-24., -26., -23.][lane as usize]));
+                .push(DriftBox::new([-29., -32., -28.][lane as usize]));
         }
         let t = self.time();
         for b in &mut self.boxes {
             b.integrate(t);
         }
-        self.boxes.retain(|b| b.center.z < 60.);
+        self.boxes.retain(|b| b.center.z < REACH - 1.);
         self.ticks += 1;
     }
 }
@@ -102,7 +112,7 @@ mod tests {
         let mut b = DriftBox::new(-24.);
         b.integrate(0.);
         assert!(b.velocity.y > 0. && b.velocity.z > 0. && b.velocity.z < FLOW);
-        for i in 1..600 {
+        for i in 1..1200 {
             b.integrate(i as f32 * STEP);
         }
         assert!(b.center.z > 0. && (b.center.y - LEVEL).abs() < 0.5);
@@ -120,9 +130,12 @@ mod tests {
         let mut passes = 0;
         for _ in 0..5400 {
             river.step();
-            assert!(river.boxes.len() <= 4);
+            assert!(river.boxes.len() <= 7);
             for b in &river.boxes {
                 assert!((FAR + SIDE..BANK - SIDE).contains(&b.center.x));
+                if (b.center.z - DOCK_Z).abs() < HALF_WIDTH + SIDE {
+                    assert!(b.center.x + SIDE < DOCK_END);
+                }
                 if b.center.z.abs() < 0.05 {
                     passes += 1;
                 }

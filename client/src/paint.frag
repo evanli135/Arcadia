@@ -58,9 +58,9 @@ void main(){
     // Honey sunlight, rose half-tone and indigo shade. Keep visibility independent of paint.
     float value=dot(pigment,vec3(0.27,0.62,0.11));
     vec3 sun=pigment*vec3(1.065,1.025,0.94)+vec3(0.028,0.012,0.002);
-    vec3 dusk=pigment*vec3(0.82,0.74,0.88)+vec3(0.056,0.024,0.068);
-    vec3 shade=pigment*vec3(0.54,0.58,0.86)+vec3(0.041,0.024,0.108);
-    shade+=vec3(0.0,0.042,0.056)*(1.0-value);
+    vec3 dusk=pigment*vec3(0.88,0.83,0.92)+vec3(0.038,0.028,0.042);
+    vec3 shade=pigment*vec3(0.68,0.70,0.87)+vec3(0.036,0.036,0.070);
+    shade+=vec3(0.012,0.023,0.033)*(1.0-value);
     vec3 c=mix(sun,dusk,smoothstep(0.08,0.48,band));
     c=mix(c,shade,smoothstep(0.48,0.94,band));
     // Reflected amber light around the sacred sheaf and the gilded pediment.

@@ -1,5 +1,5 @@
-use hill_engine::{Clock, HZ};
-use hill_game::{Farm, GROWTH, MARKET, PLOTS};
+use hill_engine::Clock;
+use hill_game::{GROWTH, MARKET, PLOTS, homestead::Homestead, world::Movement};
 use macroquad::prelude::*;
 
 fn block(x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, c: u32) {
@@ -8,23 +8,22 @@ fn block(x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, c: u32) {
 
 #[macroquad::main("Blue Hill")]
 async fn main() {
-    let mut farm = Farm::default();
+    let mut world = Homestead::default();
     let mut clock = Clock::default();
-    let mut pos = vec2(0., 2.);
     let mut action = false;
     loop {
         let axis = |a, b| is_key_down(a) as i32 as f32 - is_key_down(b) as i32 as f32;
-        let dir =
-            vec2(axis(KeyCode::D, KeyCode::A), axis(KeyCode::S, KeyCode::W)).normalize_or_zero();
+        let movement = Movement {
+            x: axis(KeyCode::D, KeyCode::A),
+            z: axis(KeyCode::S, KeyCode::W),
+            running: false,
+        };
         action |= is_key_pressed(KeyCode::E);
-        let cell = |p: Vec2| (p.x.round() as i32, p.y.round() as i32);
         for _ in 0..clock.advance(get_frame_time() as f64) {
-            pos = (pos + dir * 3. / HZ as f32).clamp(vec2(-4., -1.), vec2(4., 3.));
-            if std::mem::take(&mut action) {
-                farm.interact(cell(pos));
-            }
-            farm.tick();
+            world.step(movement, std::mem::take(&mut action));
         }
+        let pos = world.position();
+        let farm = world.farm();
         clear_background(Color::from_hex(0xbde4ed));
         let width = screen_width();
         let height = screen_height().max(1.);
@@ -81,7 +80,7 @@ async fn main() {
                 block(x, 0.16 + r, z, 0.13, 0.2, 0.13, 0x408043);
             }
         }
-        let (x, z) = cell(pos);
+        let (x, z) = world.tile();
         draw_cube_wires(vec3(x as f32, 0.09, z as f32), vec3(1., 0.02, 1.), WHITE);
         block(pos.x, 0.35, pos.y, 0.45, 0.6, 0.38, 0x405699);
         draw_sphere(
@@ -106,7 +105,7 @@ async fn main() {
         );
         draw_rectangle(0., height - 48., width, 48., Color::from_hex(0x203f40));
         draw_text(
-            format!("WASD  Move     E  /  {}", farm.prompt(cell(pos))),
+            format!("WASD  Move     E  /  {}", farm.prompt(world.tile())),
             18.,
             height - 17.,
             23.,

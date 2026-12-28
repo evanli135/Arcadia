@@ -1,3 +1,4 @@
+mod crag;
 pub mod heavens;
 pub mod light;
 mod residents;
@@ -12,7 +13,11 @@ fn base(x: f32, z: f32) -> Vec3 {
     vec3(x, ground(x, z), z)
 }
 fn road(x: f32, z: f32) -> f32 {
-    (x - path(z)).abs().min((z + 2. + 0.22 * x).abs() * 1.23)
+    (x - path(z)).abs().min((z + 2. + 0.22 * x).abs() * 1.23) + (-z - 40.).max(0.) * 0.24
+}
+fn beach(x: f32, z: f32) -> f32 {
+    let edge = -14.8 + 0.65 * (z * 0.62).sin() + 0.42 * (z * 1.26).cos();
+    (edge - x + 0.5).clamp(0., 1.)
 }
 fn land(m: &mut Batch) {
     let point = |i: i32, j: i32| {
@@ -29,10 +34,16 @@ fn land(m: &mut Batch) {
             rgb(0xc5bf56),
             0.5 + 0.5 * (x * 0.7 + z * 0.6).sin(),
         );
-        (p, mix(rgb(0xe9a46d), grass, t))
+        let sand = mix(
+            rgb(0xbf8759),
+            rgb(0xffdb93),
+            ((x + 19.) * 0.8).clamp(0., 1.),
+        );
+        (p, mix(mix(rgb(0xe9a46d), grass, t), sand, beach(x, z)))
     };
     for i in -48..80 {
-        for j in -110..110 {
+        let rows = if i < -22 { -275..275 } else { -150..110 };
+        for j in rows {
             let (a, b, c, d) = (
                 point(i, j),
                 point(i + 1, j),
@@ -45,13 +56,18 @@ fn land(m: &mut Batch) {
     }
     for i in 0..48 {
         let a = dir(i as f32 * 0.131);
+        let offset = if a.x < -0.30 {
+            X * 60.
+        } else {
+            X * a.x.min(0.) * 75.
+        } + Z * (-a.z - 0.45).max(0.) * 103.;
         m.crown(
-            a * (if a.x < -0.31 { 83. } else { 55. } + rnd() * 12.) - Y * 3.,
+            a * (if a.x < -0.31 { 83. } else { 55. } + rnd() * 12.) - offset - Y * 3.,
             vec3(19., 9. + rnd() * 15., 18.),
             if i % 2 == 0 { 0x985caf } else { 0x624198 },
         );
         m.crown(
-            a * (if a.x < -0.31 { 72. } else { 39. }) - Y * 3.,
+            a * (if a.x < -0.31 { 72. } else { 39. }) - offset - Y * 3.,
             vec3(13., 6. + rnd() * 6., 11.),
             0x41675d,
         );
@@ -61,16 +77,16 @@ fn land(m: &mut Batch) {
         for i in 0..9 {
             let x = -18. - i as f32 * 5.;
             m.crown(
-                vec3(x, 0., sign * (43. + rnd() * 6.)),
+                vec3(x, 0., sign * (94. + rnd() * 6.)),
                 vec3(7., 5. + rnd() * 7., 9.),
                 0x655777,
             );
         }
     }
-    m.block(vec3(-65., -2., 0.), vec3(21., 3., 106.), 0x827261);
-    m.block(vec3(-64., -0.52, 0.), vec3(17., 0.38, 104.), 0x89a94a);
-    for i in 0..110 {
-        let z = i as f32 * 0.86 - 47.;
+    m.block(vec3(-65., -2., 0.), vec3(21., 3., 220.), 0x827261);
+    m.block(vec3(-64., -0.52, 0.), vec3(17., 0.38, 220.), 0x89a94a);
+    for i in 0..245 {
+        let z = i as f32 * 0.86 - 105.;
         let a = vec3(-56. - rnd() * 6., -0.5, z);
         m.crown(a + Z * 0.3, vec3(1.5, 0.6 + rnd(), 1.3), 0x857c82);
         let h = 3. + rnd() * 5.;
@@ -108,11 +124,17 @@ fn tree(m: &mut Batch, f: &mut Field, x: f32, z: f32, pine: bool) {
         }
     }
 }
-fn meadow(m: &mut Batch) {
-    for _ in 0..24000 {
+fn meadow(m: &mut Batch, count: usize, south: f32, depth: f32) {
+    for _ in 0..count {
         let x = rnd() * 42. - 18.;
-        let z = rnd() * 48. - 24.;
+        let z = rnd() * depth + south - depth;
         let p = base(x, z);
+        if beach(x, z) > rnd() {
+            if rnd() < 0.06 {
+                m.crown(p, vec3(0.115, 0.055, 0.09), 0xe0ad7c);
+            }
+            continue;
+        }
         if road(x, z) < 1.2 + rnd() * 0.55 {
             if rnd() < 0.09 {
                 m.crown(p, vec3(0.085, 0.033, 0.062), 0xdca775);
@@ -220,14 +242,20 @@ fn solids(m: &mut Batch, f: &mut Field) {
     }
     for i in 0..68 {
         let p = dir(i as f32 * 0.093) * (23. + rnd() * 5.);
-        if p.x > -17. {
-            tree(m, f, p.x, p.z, true);
+        if p.x > -14. {
+            if p.z < -18. && p.x.abs() < 14. {
+                // Frame the pasture without closing the northern trail.
+                let x = p.x.signum() * (11. + 2. * (p.x * 1.4).sin());
+                tree(m, f, x, -32. + p.x.abs() * 0.85, true);
+            } else {
+                tree(m, f, p.x, p.z, true);
+            }
         }
     }
     for i in 0..18 {
-        let x = -16. + rnd() * 2.;
+        let x = -14.4 + rnd() * 1.5;
         let z = i as f32 * 2.6 - 22.;
-        if (z - 1.45).abs() > 1.5 {
+        if (z - 1.45).abs() > 1.5 && (z - 5.6).abs() > 1.7 {
             tree(m, f, x, z, i % 5 != 0);
         }
     }
@@ -242,7 +270,7 @@ fn solids(m: &mut Batch, f: &mut Field) {
         }
     }
     f.add(8.1, 0.9, 9.35, 0.15);
-    meadow(m);
+    meadow(m, 24000, 24., 48.);
     // Clay vessels beside the cottage.
     for (x, z, h) in [(-4.5, -2.1, 0.72), (-5.2, -1.96, 0.48), (5.1, -5.1, 0.82)] {
         let p = base(x, z);
@@ -255,6 +283,13 @@ fn solids(m: &mut Batch, f: &mut Field) {
             m.rod(p + Y * a * h, p + Y * b * h, r * h, s * h, c);
         }
         f.add(x, z, h * 0.6, h * 0.6);
+    }
+    meadow(m, 15700, -24., 34.);
+    crag::build(m, f);
+    crate::river::dock(m);
+    // Continue the near treeline beyond the playable southern meadow.
+    for i in 0..42 {
+        tree(m, f, -13. + rnd() * 3., 25. + i as f32 * 1.7, i % 4 != 0);
     }
 }
 pub use village::offering;

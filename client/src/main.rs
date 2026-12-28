@@ -7,7 +7,7 @@ mod river;
 mod wash;
 use hill_engine::Clock;
 use hill_game::ladon::STEP;
-use hill_game::walk::{Walker, ground};
+use hill_game::walk::{Walker, footing};
 use macroquad::prelude::*;
 fn config() -> macroquad::conf::Conf {
     macroquad::conf::Conf {
@@ -34,13 +34,13 @@ async fn main() {
     let mut wash = wash::Wash::new();
     let mut river = hill_game::ladon::River::default();
     let mut rapids = river::Rapids::new();
-    for _ in 0..540 {
+    for _ in 0..1100 {
         river.step();
     }
     let mut p = Walker::default();
     let mut last = p;
     let mut clock = Clock::default();
-    let (mut yaw, mut pitch) = (-0.18f32, -0.09f32);
+    let (mut yaw, mut pitch) = (-0.18f32, -0.045f32);
     let mut captured = false;
     let preview = std::env::args().any(|a| a == "--preview");
     let cottage = preview && std::env::args().any(|a| a == "--cottage");
@@ -48,6 +48,14 @@ async fn main() {
     let wheat = preview && std::env::args().any(|a| a == "--wheat");
     let bank = preview && std::env::args().any(|a| a == "--river");
     let death = preview && std::env::args().any(|a| a == "--death");
+    let crag = preview && std::env::args().any(|a| a == "--crag");
+    if crag {
+        p.x = 1.;
+        p.z = -19.;
+        last = p;
+        yaw = 0.03;
+        pitch = 0.31;
+    }
     if death {
         p.x = -17.2;
         p.z = 0.;
@@ -60,6 +68,10 @@ async fn main() {
     if bank || death {
         yaw = -1.57;
         pitch = -0.17;
+    }
+    if bank {
+        yaw = -2.26;
+        pitch = -0.26;
     }
     if wheat {
         yaw = -0.115;
@@ -103,7 +115,7 @@ async fn main() {
             if last.dead_ticks > 0 && p.dead_ticks == 0 {
                 last = p;
                 yaw = -0.18;
-                pitch = -0.09;
+                pitch = -0.045;
                 break;
             }
         }
@@ -112,7 +124,7 @@ async fn main() {
         let z = last.z + (p.z - last.z) * t;
         let stride = last.distance + (p.distance - last.distance) * t;
         let (x, z) = if bank {
-            (-17.2, 0.)
+            (-15.8, 1.8)
         } else if wheat {
             (5.6, 7.1)
         } else if cottage {
@@ -120,7 +132,7 @@ async fn main() {
         } else {
             (x, z)
         };
-        let eye = vec3(x, ground(x, z) + 1.62 + 0.025 * (stride * 4.).sin(), z);
+        let eye = vec3(x, footing(x, z) + 1.62 + 0.025 * (stride * 4.).sin(), z);
         let view = forward * pitch.cos() + Vec3::Y * pitch.sin();
         wash.resize();
         let camera = |pos| Camera3D {
@@ -160,7 +172,9 @@ async fn main() {
         wash.present();
         river::overlay(x, p.dead_ticks);
         if preview {
-            get_screen_data().export_png(if death {
+            get_screen_data().export_png(if crag {
+                "crag.png"
+            } else if death {
                 "death.png"
             } else if bank {
                 "river.png"

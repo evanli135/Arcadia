@@ -3,31 +3,34 @@ use hill_game::ladon::{self, BANK, FAR, LEVEL, River, SIDE};
 use macroquad::prelude::*;
 
 pub struct Rapids {
-    water: Mesh,
+    water: [Mesh; 2],
     wood: Batch,
     shader: Material,
 }
 impl Rapids {
     pub fn new() -> Self {
-        let mut water = Mesh {
-            vertices: vec![],
-            indices: vec![],
-            texture: None,
-        };
-        // The grid fits the 120,000 index budget and uses 16-bit vertex indices.
-        const W: u16 = 73;
-        for j in 0..=256u16 {
-            for i in 0..W {
-                let p = vec3(BANK - i as f32 * 0.5, LEVEL, j as f32 * 0.5 - 64.);
-                water.vertices.push(Vertex::new2(p, Vec2::ZERO, WHITE));
-                if i > 0 && j > 0 {
-                    let n = j * W + i;
-                    water
-                        .indices
-                        .extend([n - W - 1, n - W, n, n, n - 1, n - W - 1]);
+        let water = [-ladon::REACH, 0.].map(|start| {
+            let mut water = Mesh {
+                vertices: vec![],
+                indices: vec![],
+                texture: None,
+            };
+            // The grid fits the 120,000 index budget and uses 16-bit vertex indices.
+            const W: u16 = 73;
+            for j in 0..=220u16 {
+                for i in 0..W {
+                    let p = vec3(BANK - i as f32 * 0.5, LEVEL, j as f32 * 0.5 + start);
+                    water.vertices.push(Vertex::new2(p, Vec2::ZERO, WHITE));
+                    if i > 0 && j > 0 {
+                        let n = j * W + i;
+                        water
+                            .indices
+                            .extend([n - W - 1, n - W, n, n, n - 1, n - W - 1]);
+                    }
                 }
             }
-        }
+            water
+        });
         let shader = load_material(
             ShaderSource::Glsl {
                 vertex: r#"#version 100
@@ -92,13 +95,15 @@ impl Rapids {
     }
     pub fn draw(&mut self, river: &River) {
         let t = river.time();
-        for v in &mut self.water.vertices {
+        for v in self.water.iter_mut().flat_map(|m| &mut m.vertices) {
             let p = &mut v.position;
             p.y = ladon::height(p.x, p.z, t);
         }
         self.shader.set_uniform("clock", t);
         gl_use_material(&self.shader);
-        draw_mesh(&self.water);
+        for mesh in &self.water {
+            draw_mesh(mesh);
+        }
         gl_use_default_material();
         for b in &river.boxes {
             let transform = Mat4::from_rotation_translation(b.rotation, b.center);
@@ -140,6 +145,45 @@ pub fn overlay(x: f32, dead: u16) {
             Color::new(0.05, 0.08, 0.14, 0.78),
         );
         center("L A D O N   R I V E R", 51., 23, rgb(0xffdf92));
-        center("Deadly current   /   Stay on shore", 74., 18, WHITE);
+        center("Deadly current   /   Stay out of water", 74., 18, WHITE);
+    }
+}
+
+pub fn dock(m: &mut Batch) {
+    use ladon::{DECK, DOCK_END, DOCK_START, DOCK_Z, HALF_WIDTH};
+    let length = DOCK_START - DOCK_END;
+    let pitch = length / 22.;
+    for i in 0..22 {
+        let x = DOCK_END + pitch * (i as f32 + 0.5);
+        let color = [0xb86a3f, 0xd88a52, 0xc47947, 0xe09b5f, 0xbc7044][i % 5];
+        m.block(
+            vec3(x, DECK - 0.06, DOCK_Z),
+            vec3(pitch - 0.015, 0.12, 2. * HALF_WIDTH),
+            color,
+        );
+        for side in [-1., 1.] {
+            let nail = vec3(x, DECK, DOCK_Z + side * 0.84);
+            m.rod(nail, nail + Vec3::Y * 0.009, 0.024, 0.024, 0x503a35);
+        }
+    }
+    for side in [-1., 1.] {
+        m.block(
+            vec3(DOCK_END + length * 0.5, DECK - 0.22, DOCK_Z + side * 0.84),
+            vec3(length, 0.22, 0.18),
+            0x79402c,
+        );
+        for i in 0..4 {
+            let p = vec3(
+                DOCK_END + 0.22 + i as f32 * 2.1,
+                DECK,
+                DOCK_Z + side * (HALF_WIDTH + 0.09),
+            );
+            m.rod(p - Vec3::Y * 2., p + Vec3::Y * 0.48, 0.18, 0.14, 0x86462b);
+            m.rod(p + Vec3::Y * 0.48, p + Vec3::Y * 0.5, 0.14, 0.13, 0xeab17b);
+            for j in 0..3 {
+                let a = p + Vec3::Y * (0.21 + j as f32 * 0.049);
+                m.rod(a, a + Vec3::Y * 0.043, 0.164, 0.164, 0xe2b06a);
+            }
+        }
     }
 }

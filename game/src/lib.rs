@@ -1,7 +1,7 @@
 pub const PLOTS: [(i32, i32); 6] = [(-1, 0), (0, 0), (1, 0), (-1, 1), (0, 1), (1, 1)];
 pub const MARKET: (i32, i32) = (3, 0);
-pub const GROWTH: u32 = 150;
-#[derive(Default)]
+pub const GROWTH: u32 = 5 * hill_engine::HZ;
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct Farm {
     pub plots: [Option<u32>; 6],
     pub turnips: u32,
@@ -25,19 +25,32 @@ impl Farm {
         }
     }
     pub fn interact(&mut self, tile: (i32, i32)) {
+        self.try_interact(tile);
+    }
+
+    fn try_interact(&mut self, tile: (i32, i32)) -> Option<FarmEvent> {
         if tile == MARKET {
-            self.coins += 5 * self.turnips;
-            self.turnips = 0;
-        }
-        if let Some(i) = PLOTS.iter().position(|&p| p == tile) {
-            match self.plots[i] {
-                None => self.plots[i] = Some(0),
-                Some(GROWTH) => {
-                    self.turnips += 1;
-                    self.plots[i] = None;
-                }
-                _ => {}
+            let count = self.turnips;
+            if count == 0 {
+                return None;
             }
+            let earned = count.checked_mul(5)?;
+            self.coins = self.coins.checked_add(earned)?;
+            self.turnips = 0;
+            return Some(FarmEvent::Sold { count, earned });
+        }
+        let i = PLOTS.iter().position(|&p| p == tile)?;
+        match self.plots[i] {
+            None => {
+                self.plots[i] = Some(0);
+                Some(FarmEvent::Planted(tile))
+            }
+            Some(GROWTH) => {
+                self.turnips = self.turnips.checked_add(1)?;
+                self.plots[i] = None;
+                Some(FarmEvent::Harvested(tile))
+            }
+            _ => None,
         }
     }
 }
@@ -61,3 +74,19 @@ fn harvest_and_sell_once() {
 }
 pub mod ladon;
 pub mod walk;
+
+pub mod homestead;
+pub mod world;
+use homestead::FarmEvent;
+
+#[test]
+fn sale_overflow_preserves_inventory_and_balance() {
+    let mut farm = Farm {
+        turnips: 2,
+        coins: u32::MAX - 1,
+        ..Farm::default()
+    };
+    let before = farm.clone();
+    assert_eq!(farm.try_interact(MARKET), None);
+    assert_eq!(farm, before);
+}

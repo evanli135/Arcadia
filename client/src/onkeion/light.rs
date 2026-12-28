@@ -83,7 +83,7 @@ pub fn sky() -> Batch {
 }
 pub const SUN: Vec3 = vec3(0.35, 0.28, -1.);
 pub const MAP_SIZE: usize = 2048;
-pub const MAP_WIDTH: f32 = 88.;
+pub const MAP_WIDTH: f32 = 120.;
 pub fn slope() -> Vec2 {
     vec2(SUN.x, SUN.z) / SUN.y
 }
@@ -100,8 +100,11 @@ pub fn bake(scene: &mut Batch) -> Texture2D {
         for t in m.vertices.as_chunks::<3>().0 {
             // Distant scenery and moving grass should not cast static shadows.
             if t.iter().any(|v| v.uv.x != 0.)
-                || t.iter()
-                    .all(|v| v.position.x.abs().max(v.position.z.abs()) > 32.)
+                || t.iter().all(|v| {
+                    v.position.x.abs() > 32.
+                        || !(-55. ..=32.).contains(&v.position.z)
+                        || v.position.z <= hill_game::walk::crag_foot(v.position.x) + 0.1
+                })
             {
                 continue;
             }
@@ -141,8 +144,16 @@ pub fn bake(scene: &mut Batch) -> Texture2D {
             v.color = mix(
                 col,
                 rgb(0xffabb8),
-                ((v.position.length() - 15.) / 95.)
-                    .clamp(0., if v.position.x < -52. { 0.22 } else { 0.72 }),
+                ((v.position.length() - 15.) / 95.).clamp(
+                    0.,
+                    if v.position.z < -32. && v.position.x.abs() < 55. {
+                        0.11
+                    } else if v.position.x < -52. {
+                        0.22
+                    } else {
+                        0.72
+                    },
+                ),
             )
             .into();
         }

@@ -1,3 +1,9 @@
+use crate::ladon;
+/// Southern foot of Black Crag, shared by collision and the cliff mesh.
+pub fn crag_foot(x: f32) -> f32 {
+    // The western spur meets the headland above the Ladon.
+    -56. + 21. * ((-x - 7.) / 10.).clamp(0., 1.) + 1.25 * (x * 0.45).sin() + 0.55 * (x * 1.27).cos()
+}
 pub fn ground(x: f32, z: f32) -> f32 {
     let inland = 0.38 * (x * 0.23 + z * 0.12).sin()
         + 0.32 * (z * 0.34).cos()
@@ -6,7 +12,15 @@ pub fn ground(x: f32, z: f32) -> f32 {
     if distance <= 0. {
         return crate::ladon::LEVEL + distance.max(-5.);
     }
-    inland.min(crate::ladon::LEVEL + distance * 0.51)
+    let beach = ladon::LEVEL + distance * 0.25;
+    beach + (inland - beach) * ((distance - 2.) / 3.).clamp(0., 1.)
+}
+pub fn footing(x: f32, z: f32) -> f32 {
+    if ladon::on_dock(x, z) {
+        ladon::DECK
+    } else {
+        ground(x, z)
+    }
 }
 pub fn path(z: f32) -> f32 {
     2.4 * (z * 0.18).sin()
@@ -20,8 +34,9 @@ impl Field {
         self.solids.push([x, z, w * 0.5 + 0.28, d * 0.5 + 0.28]);
     }
     fn clear(&self, x: f32, z: f32) -> bool {
-        (-20.0..=19.).contains(&x)
-            && z.abs() <= 21.
+        (ladon::DOCK_END - 1. ..=19.).contains(&x)
+            && z <= 21.
+            && z >= crag_foot(x) + 0.32
             && self
                 .solids
                 .iter()
@@ -74,7 +89,7 @@ impl Walker {
         } else {
             self.vz = 0.
         }
-        if self.x <= crate::ladon::BANK {
+        if self.x <= ladon::BANK && !ladon::on_dock(self.x, self.z) {
             self.dead_ticks = RESPAWN_TICKS;
         }
         self.distance += (x - self.x).hypot(z - self.z);
@@ -106,4 +121,26 @@ fn entering_ladon_kills_and_respawns() {
         p.step(&field, -1., 0., true, 1. / 60.);
     }
     assert_eq!((p.x, p.z, p.dead_ticks), (path(10.), 10., 0));
+}
+
+#[test]
+fn dock_supports_walker_until_the_edge() {
+    let mut p = Walker {
+        x: -16.,
+        z: ladon::DOCK_Z,
+        ..Walker::default()
+    };
+    let field = Field::default();
+    for _ in 0..75 {
+        p.step(&field, -1., 0., true, ladon::STEP);
+    }
+    assert!(p.x < ladon::BANK && p.dead_ticks == 0);
+    assert_eq!(footing(p.x, p.z), ladon::DECK);
+    for (dx, dz) in [(-1., 0.), (0., 1.), (0., -1.)] {
+        let mut walker = p;
+        for _ in 0..40 {
+            walker.step(&field, dx, dz, true, ladon::STEP);
+        }
+        assert!(walker.dead_ticks > 0);
+    }
 }
