@@ -12,8 +12,26 @@ pub struct Triangle {
     pub glow: bool,
 }
 
+/// The triangles one node draws with one material.
+// Read once regions load. Remove this then.
+#[allow(dead_code)]
+pub struct Part {
+    /// Scenes name each placed object after its model, such as `cypress`.
+    pub node: String,
+    /// `painted`, `water`, `backdrop` or `glow_RRGGBB` in the art kit.
+    pub material: String,
+    /// Where the node's own origin ended up, which is a model's ground pivot.
+    pub origin: Vec3,
+    pub triangles: Vec<Triangle>,
+}
+
 /// Every triangle in the file's scene, in meters with positive Y up.
 pub fn load(file: &[u8]) -> Result<Vec<Triangle>, String> {
+    Ok(parts(file)?.into_iter().flat_map(|p| p.triangles).collect())
+}
+
+/// The same triangles grouped by node and material, with their names.
+pub fn parts(file: &[u8]) -> Result<Vec<Part>, String> {
     if file.get(..4) != Some(b"glTF") || word(file, 4)? != 2 {
         return Err("not a GLB version 2 file".into());
     }
@@ -64,13 +82,7 @@ struct Reader<'a> {
     bin: &'a [u8],
 }
 impl Reader<'_> {
-    fn node(
-        &self,
-        id: usize,
-        parent: Mat4,
-        depth: u32,
-        out: &mut Vec<Triangle>,
-    ) -> Result<(), String> {
+    fn node(&self, id: usize, parent: Mat4, depth: u32, out: &mut Vec<Part>) -> Result<(), String> {
         if depth > 32 {
             return Err("nodes are nested too deeply".into());
         }
@@ -92,7 +104,20 @@ impl Reader<'_> {
         let place = parent * local;
         if let Ok(mesh) = node.get("mesh").index() {
             for part in self.doc.get("meshes").at(mesh).get("primitives").list() {
-                self.primitive(part, place, out)?;
+                let material = match part.get("material").index() {
+                    Ok(id) => self.doc.get("materials").at(id),
+                    Err(_) => &Json::Null,
+                };
+                let name = |j: &Json| j.get("name").text().unwrap_or("").to_string();
+                let triangles = self.primitive(part, material, place)?;
+                if !triangles.is_empty() {
+                    out.push(Part {
+                        node: name(node),
+                        material: name(material),
+                        origin: place.transform_point3(Vec3::ZERO),
+                        triangles,
+                    });
+                }
             }
         }
         for child in node.get("children").list() {
@@ -101,7 +126,12 @@ impl Reader<'_> {
         Ok(())
     }
 
-    fn primitive(&self, part: &Json, place: Mat4, out: &mut Vec<Triangle>) -> Result<(), String> {
+    fn primitive(
+        &self,
+        part: &Json,
+        material: &Json,
+        place: Mat4,
+    ) -> Result<Vec<Triangle>, String> {
         if part.get("mode").index().unwrap_or(4) != 4 {
             return Err("only triangle lists are supported".into());
         }
@@ -115,10 +145,6 @@ impl Reader<'_> {
             })
             .collect::<Result<_, _>>()?;
 
-        let material = match part.get("material").index() {
-            Ok(id) => self.doc.get("materials").at(id),
-            Err(_) => &Json::Null,
-        };
         let light = material.get("emissiveFactor").floats();
         let glow = light.iter().any(|&c| c > 0.);
         let base = material
@@ -139,6 +165,7 @@ impl Reader<'_> {
             Ok(id) => self.accessor(id)?.iter().map(|i| i[0] as usize).collect(),
             Err(_) => (0..points.len()).collect(),
         };
+        let mut out = Vec::with_capacity(order.len() / 3);
         for &[a, b, c] in order.as_chunks::<3>().0 {
             let point = |i: usize| points.get(i).copied().ok_or("an index is out of range");
             let pigment = |i: usize| colors.get(i).copied().ok_or("a color is missing");
@@ -148,7 +175,7 @@ impl Reader<'_> {
                 glow,
             });
         }
-        Ok(())
+        Ok(out)
     }
 
     fn accessor(&self, id: usize) -> Result<Vec<Vec<f32>>, String> {
@@ -236,6 +263,35 @@ mod tests {
                 .any(|t| !t.glow && t.colors[0].r > 0.95 && t.colors[0].b > 0.6)
         );
         assert!(hen.iter().any(|t| t.glow), "eyes should sparkle");
+    }
+
+    #[test]
+    fn keeps_node_and_material_names() {
+        let hen = parts(include_bytes!("../../art/models/farm_animals/chicken.glb")).unwrap();
+        assert!(
+            hen.iter()
+                .all(|p| p.node == "chicken" && p.origin == Vec3::ZERO)
+        );
+        assert!(hen.iter().any(|p| p.material == "painted"));
+        let glow = hen
+            .iter()
+            .find(|p| p.material.starts_with("glow_"))
+            .unwrap();
+        assert!(glow.triangles.iter().all(|t| t.glow));
+
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/regions/thelpusa.glb");
+        let city = parts(&std::fs::read(path).unwrap()).unwrap();
+        let named = |n: &str| city.iter().filter(|p| p.node == n).collect::<Vec<_>>();
+        assert!(!named("terrain_thelpusa").is_empty());
+        assert!(named("canal").iter().all(|p| p.material == "water"));
+        assert!(
+            named("mountains_thelpusa")
+                .iter()
+                .all(|p| p.material == "backdrop")
+        );
+        // The great arch stands where worlds.py puts it: 2.6 m west, 9 m north.
+        let arch = named("great_arch")[0].origin;
+        assert!(arch.distance(vec3(-2.6, 0., -9.)) < 0.01, "arch at {arch}");
     }
 
     #[test]
