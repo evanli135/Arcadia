@@ -1,5 +1,6 @@
 mod crag;
 pub mod heavens;
+pub mod life;
 pub mod light;
 mod residents;
 mod village;
@@ -223,8 +224,11 @@ pub fn build(pantheon: bool) -> Scene {
     let mut m = Batch::default();
     land(&mut m);
     solids(&mut m, &mut f);
-    let glow = residents::place(&mut m, &mut f, pantheon);
-    let shadows = light::bake(&mut m, &look);
+    let (glow, mut movers) = residents::place(&mut m, &mut f, pantheon);
+    // Those who move cast their shadows from where they stand at rest.
+    let mut casters = vec![&mut m];
+    casters.extend(movers.iter_mut().map(|v| &mut v.lit));
+    let shadows = light::bake_all(&mut casters, &look);
     Scene {
         field: f,
         mesh: m,
@@ -233,6 +237,7 @@ pub fn build(pantheon: bool) -> Scene {
         glow_tiles: Tiles::default(),
         detail: 0.,
         motes: vec![],
+        movers,
         glow,
         sky: sky(&look),
         shadows,
@@ -328,7 +333,7 @@ mod tests {
         rand::srand(82);
         land(&mut mesh);
         solids(&mut mesh, &mut field);
-        residents::place(&mut mesh, &mut field, false);
+        let _ = residents::place(&mut mesh, &mut field, false);
         let mut player = Walker::default();
         let spawn = (player.x, player.z);
         for _ in 0..180 {

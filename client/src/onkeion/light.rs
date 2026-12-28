@@ -106,6 +106,11 @@ pub fn haze(p: Vec3) -> f32 {
 
 // Store the highest surface along each ray. Sample at pixel centers.
 pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
+    bake_all(&mut [scene], look)
+}
+
+/// As `bake`, for a scene kept in several batches.
+pub fn bake_all(scenes: &mut [&mut Batch], look: &Look) -> Texture2D {
     const N: usize = MAP_SIZE;
     let ray = look.slope();
     let mut depth = vec![-8.; N * N];
@@ -113,7 +118,7 @@ pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
         (vec2(p.x, p.z) - ray * p.y) * (N as f32 / look.shadow_width)
             + Vec2::splat((N as f32 - 1.) * 0.5)
     };
-    for m in &scene.0 {
+    for m in scenes.iter().flat_map(|s| &s.0) {
         for t in m.vertices.as_chunks::<3>().0 {
             // Distant scenery and moving grass should not cast static shadows.
             if t.iter().any(|v| v.uv.x != 0.) || t.iter().all(|v| !(look.casts)(v.position)) {
@@ -148,11 +153,11 @@ pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
         }
     }
     let tinted = look.warmth.is_some() || look.haze.is_some();
-    for m in scene.0.iter_mut().filter(|_| tinted) {
+    for m in scenes.iter_mut().flat_map(|s| &mut s.0).filter(|_| tinted) {
         for v in &mut m.vertices {
             let mut col = Color::from(v.color);
             if let Some(w) = look.warmth {
-                let glow = (1. - v.position.distance(w.at) / w.reach).max(0.);
+                let glow = (1. - v.position.distance(w.at) / w.reach).max(0f32);
                 col = mix(col, rgb(w.color), glow * glow * w.most);
             }
             let Some(haze) = look.haze else {

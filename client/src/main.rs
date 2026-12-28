@@ -38,7 +38,7 @@ fn config() -> macroquad::conf::Conf {
 #[macroquad::main(config)]
 async fn main() {
     let pantheon = std::env::args().any(|a| a == "--pantheon");
-    let scene = match region() {
+    let mut scene = match region() {
         Some(name) => region::build(&name).unwrap_or_else(|e| {
             eprintln!("{e}");
             std::process::exit(2);
@@ -201,6 +201,13 @@ async fn main() {
         breeze.set_uniform("eye", eye);
         gl_use_material(&breeze);
         scene.mesh.draw();
+        for mover in &mut scene.movers {
+            // A preview shows everyone at rest, as they were placed.
+            if !preview {
+                mover.step(time, get_frame_time(), eye);
+            }
+            mover.draw(false);
+        }
         drawn += scene.tiles.draw(sight);
         scene.backdrop.draw();
         gl_use_default_material();
@@ -216,6 +223,9 @@ async fn main() {
             gl_use_default_material();
         } else {
             scene.glow.draw();
+            for mover in &scene.movers {
+                mover.draw(true);
+            }
         }
         if scene.home {
             rapids.draw(&river);

@@ -1,4 +1,5 @@
-//! Places models from art/models in the hamlet. They stand still for now.
+//! Places models from art/models in the hamlet.
+use super::life::{Motion, Mover};
 use super::*;
 use crate::glb;
 
@@ -65,16 +66,48 @@ const VISITORS: &[Resident] = residents![
     "mythical_creatures/arion_descendant", -9.8, 6.0, 80., 1.;
 ];
 
+/// The part of a resident that moves, if any, given where its feet are and
+/// which way it is turned. Models face +Z before they are turned.
+fn mover(r: &Resident, foot: Vec3, turn: Quat) -> Option<Mover> {
+    let at = |p: Vec3| foot + turn * (p * r.scale);
+    match r.name {
+        "farm_animals/chicken" => Some(Mover::new(at(vec3(0., 0.2, 0.)), turn * X, Motion::Peck)),
+        "farm_animals/dog" => Some(Mover::new(at(vec3(0., 0.45, -0.31)), Y, Motion::Wag)),
+        n if n.starts_with("villagers/") => {
+            Some(Mover::new(foot, Y, Motion::Watch(r.turn.to_radians())))
+        }
+        _ => None,
+    }
+}
+
+/// Whether a triangle of the model, before it is placed, belongs to the part
+/// that moves: a chicken above its legs, a dog's tail, all of a villager.
+fn moves(motion: &Motion, t: [Vec3; 3]) -> bool {
+    let mid = (t[0] + t[1] + t[2]) / 3.;
+    match motion {
+        Motion::Peck => t.iter().all(|p| p.y >= 0.19),
+        Motion::Wag => mid.z < -0.335 && mid.y > 0.42,
+        Motion::Watch(_) => true,
+    }
+}
+
 /// Adds bodies and shadows to the scene. Returns the parts that shine, which
-/// are drawn without the sun and shade material.
-pub fn place(m: &mut Batch, f: &mut Field, pantheon: bool) -> Batch {
+/// are drawn without the sun and shade material, and the parts that move.
+pub fn place(m: &mut Batch, f: &mut Field, pantheon: bool) -> (Batch, Vec<Mover>) {
     let mut glow = Batch::default();
+    let mut movers = vec![];
     for r in HAMLET.iter().chain(if pantheon { VISITORS } else { &[] }) {
         let model = glb::load(r.file).unwrap_or_else(|e| panic!("art/models/{}.glb: {e}", r.name));
         let turn = Quat::from_rotation_y(r.turn.to_radians());
         let foot = base(r.x, r.z) - Y * 0.02;
         let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        let mut mover = mover(r, foot, turn);
         for t in model {
+            let part = mover.as_mut().filter(|v| moves(&v.motion, t.points));
+            let (lit, shine) = match part {
+                Some(v) => (&mut v.lit, &mut v.glow),
+                None => (&mut *m, &mut glow),
+            };
             let p = t.points.map(|p| foot + turn * (p * r.scale));
             for q in p {
                 // Only parts within reach block the way, not wings or horns.
@@ -84,11 +117,12 @@ pub fn place(m: &mut Batch, f: &mut Field, pantheon: bool) -> Batch {
                 }
             }
             if t.glow {
-                glow.face(p, t.colors);
+                shine.face(p, t.colors);
             } else {
-                m.shaded(p, t.colors);
+                lit.shaded(p, t.colors);
             }
         }
+        movers.extend(mover);
         f.add(
             (lo.x + hi.x) * 0.5,
             (lo.z + hi.z) * 0.5,
@@ -96,7 +130,7 @@ pub fn place(m: &mut Batch, f: &mut Field, pantheon: bool) -> Batch {
             hi.z - lo.z,
         );
     }
-    glow
+    (glow, movers)
 }
 
 #[cfg(test)]

@@ -20,6 +20,8 @@ pub struct Scene {
     pub glow: Batch,
     /// Sparks and fireflies that drift. Onkeion has pollen instead.
     pub motes: Vec<crate::region::air::Mote>,
+    /// Parts of residents that move a little. Only Onkeion has any so far.
+    pub movers: Vec<crate::onkeion::life::Mover>,
     pub sky: Batch,
     pub shadows: Texture2D,
     pub look: Look,

@@ -23,6 +23,7 @@ Use a fixed-step world with commands in and read-only snapshots out. MVC can org
 | client/src/region/build.rs | Turn a region's settings into its light, fog and sky, and its model into batches, swaying plants, water, glow and shadows |
 | client/src/region/air.rs | Drifting motes and the halos around lamps |
 | client/src/onkeion/residents.rs | Place models from art/models, with shadows and footprints |
+| client/src/onkeion/life.rs | Small movements: chickens peck, the dog wags its tail, villagers turn to look at the walker |
 | client/src/onkeion/mod.rs | Place landscape, river, vegetation and buildings with a repeatable seed |
 | client/src/onkeion/village.rs | Assemble houses, awnings, shrine and obstacle footprints |
 | client/src/onkeion/light.rs | Build the sky dome and sun disk, and bake a directional shadow map at startup |

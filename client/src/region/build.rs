@@ -180,6 +180,7 @@ pub fn build(name: &str) -> Result<Scene, String> {
         backdrop,
         glow: Batch::default(),
         motes: air::motes(&parts),
+        movers: vec![],
         sky,
         shadows,
         look,
