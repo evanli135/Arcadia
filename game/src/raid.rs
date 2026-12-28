@@ -217,7 +217,8 @@ impl Raid {
 
     /// The player swings. Lands if the beast is within reach and in front of
     /// them; `facing` is the direction they look along the ground.
-    pub fn strike(&mut self, player: &Walker, facing: (f32, f32)) -> Option<Event> {
+    /// A sword makes one swing count for two `blows`.
+    pub fn strike(&mut self, player: &Walker, facing: (f32, f32), blows: u32) -> Option<Event> {
         let beast = self.beast.as_mut().filter(|b| b.mood != Mood::Leaving)?;
         let (dx, dz) = (beast.x - player.x, beast.z - player.z);
         let gap = dx.hypot(dz);
@@ -233,7 +234,7 @@ impl Raid {
         if let Mood::Feeding(_) = beast.mood {
             beast.mood = Mood::Hunting;
         }
-        beast.blows_left -= 1;
+        beast.blows_left = beast.blows_left.saturating_sub(blows);
         if beast.blows_left > 0 {
             return None;
         }
@@ -299,7 +300,7 @@ mod tests {
             (b.x - 14.).hypot(b.z - 9.) < REACH - 0.3
         });
         assert_eq!(
-            raid.strike(&player, (-1., 0.)),
+            raid.strike(&player, (-1., 0.), 1),
             None,
             "a blow facing away misses"
         );
@@ -310,7 +311,7 @@ mod tests {
             ((b.x - 14.) / far, (b.z - 9.) / far, far)
         };
         let (ax, az, before) = aim(&raid);
-        assert_eq!(raid.strike(&player, (ax, az)), None);
+        assert_eq!(raid.strike(&player, (ax, az), 1), None);
         for _ in 0..10 {
             raid.tick(&field, &VILLAGERS, &mut player);
         }
@@ -330,7 +331,7 @@ mod tests {
             player.z = b.z - az * 1.5;
             let (px, pz) = (b.x - player.x, b.z - player.z);
             let n = px.hypot(pz);
-            driven = driven.or(raid.strike(&player, (px / n, pz / n)));
+            driven = driven.or(raid.strike(&player, (px / n, pz / n), 1));
         }
         assert_eq!(driven, Some(Event::Driven(Kind::Wolf)));
         assert_eq!(raid.taken, [false, false]);

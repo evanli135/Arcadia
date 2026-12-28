@@ -70,6 +70,11 @@ fn stand(lit: &mut Batch, glow: &mut Batch, file: &[u8], foot: Vec3, turn: f32, 
 
 /// The open spot nearest to `want` with room to stand around it.
 fn open_near(field: &Field, want: (f32, f32)) -> (f32, f32) {
+    dry_near(field, want, f32::NEG_INFINITY)
+}
+
+/// As `open_near`, on ground at least as high as `floor`: out of the water.
+fn dry_near(field: &Field, want: (f32, f32), floor: f32) -> (f32, f32) {
     let roomy = |x: f32, z: f32| {
         [(0., 0.), (0.6, 0.), (-0.6, 0.), (0., 0.6), (0., -0.6)]
             .iter()
@@ -80,7 +85,7 @@ fn open_near(field: &Field, want: (f32, f32)) -> (f32, f32) {
         for j in -24..=24 {
             let (x, z) = (want.0 + i as f32 * 0.5, want.1 + j as f32 * 0.5);
             let away = (x - want.0).hypot(z - want.1);
-            if away < best.1 && roomy(x, z) {
+            if away < best.1 && roomy(x, z) && field.ground(x, z) >= floor {
                 best = ((x, z), away);
             }
         }
@@ -159,8 +164,64 @@ impl Play {
                 props
                     .spots
                     .push((Deed::Greet(Who::Ploutos), at, TALK_REACH));
+                // The sword he sells stands point up beside him.
+                let sword = model!("equipment/sword_xiphos");
+                let beside = foot + vec3(0.75, 0.35, 0.1);
+                stand(&mut props.lit, &mut props.glow, sword, beside, 0.6, scene);
             }
             _ => {}
+        }
+        // Creatures of each place, set down near where the road comes in.
+        // Each is (model, meters east and south of the spawn, degrees turned).
+        type Dweller = (&'static [u8], f32, f32, f32);
+        let frog = model!("mythical_creatures/frog_warrior");
+        let mouse = model!("mythical_creatures/mouse_warrior");
+        let bird = model!("mythical_creatures/stymphalian_bird");
+        let dwellers: Vec<Dweller> = match scene.name.as_str() {
+            // The frogs and the mice face each other across the bank.
+            "ladon_waters" => vec![
+                (frog, -5.5, -5., 90.),
+                (frog, -6.5, -7., 90.),
+                (frog, -5.5, -9., 90.),
+                (mouse, 3.5, -5., -90.),
+                (mouse, 4.5, -7., -90.),
+                (mouse, 3.5, -9., -90.),
+                (model!("mythical_creatures/giant_crab"), 9., -16., -30.),
+            ],
+            "silverwood" => vec![(model!("mythical_creatures/lycaon_wolf"), 6., -15., -20.)],
+            "singing_hills" => vec![(
+                model!("mythical_creatures/erymanthian_boar"),
+                -9.,
+                -17.,
+                30.,
+            )],
+            "red_fallow" => vec![
+                (bird, -6., -12., 25.),
+                (bird, 5., -15., -20.),
+                (bird, 1., -20., 0.),
+            ],
+            _ => vec![],
+        };
+        let spawn = scene.field.spawn();
+        // The road into the Ladon comes in through the shallows, which lie
+        // 0.9 m below the surface. Its creatures stand on the banks.
+        let floor = if scene.name == "ladon_waters" {
+            scene.field.ground(spawn.0, spawn.1) + 1.0
+        } else {
+            f32::NEG_INFINITY
+        };
+        for (file, east, south, turn) in dwellers {
+            let at = dry_near(&scene.field, (spawn.0 + east, spawn.1 + south), floor);
+            let foot = ground(&scene.field, at);
+            stand(
+                &mut props.lit,
+                &mut props.glow,
+                file,
+                foot,
+                turn.to_radians(),
+                scene,
+            );
+            scene.field.add(at.0, at.1, 0.7, 0.7);
         }
         self.props = props;
         self.tale.arrive(&scene.name);
@@ -191,7 +252,7 @@ impl Play {
 
     /// The player swings at whatever is in front of them.
     pub fn strike(&mut self, p: &Walker, facing: (f32, f32)) {
-        if let Some(Event::Driven(kind)) = self.raid.strike(p, facing) {
+        if let Some(Event::Driven(kind)) = self.raid.strike(p, facing, self.tale.blows()) {
             self.tale.purse.drachmae += kind.nature().2;
             self.tale.tell(Cue::Driven);
         }
@@ -256,8 +317,11 @@ impl Play {
         let panel = Color::new(0.1, 0.08, 0.12, 0.72);
         let purse = self.tale.purse;
         let purse = format!(
-            "Seed {}    Barley {}    Drachmae {}",
-            purse.seeds, purse.sheaves, purse.drachmae
+            "Seed {}    Barley {}    Drachmae {}{}",
+            purse.seeds,
+            purse.sheaves,
+            purse.drachmae,
+            if purse.sword { "    Sword" } else { "" }
         );
         let wide = measure_text(self.tale.goal(), None, 20, 1.)
             .width

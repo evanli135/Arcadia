@@ -15,6 +15,8 @@ pub const PLOTS: usize = 6;
 pub const YIELD: u32 = 2;
 pub const PRICE: u32 = 3;
 pub const SEED_COST: u32 = 1;
+/// A bronze xiphos. With it each blow counts for two.
+pub const SWORD_COST: u32 = 20;
 /// How long a spoken line stays up, in ticks.
 const HEARD: u32 = 9 * hill_engine::PHYSICS_HZ;
 
@@ -31,6 +33,7 @@ pub struct Purse {
     pub seeds: u32,
     pub sheaves: u32,
     pub drachmae: u32,
+    pub sword: bool,
 }
 
 /// Where the story stands. Each chapter names what the player should do next.
@@ -89,6 +92,7 @@ pub enum Cue {
     Taken,
     Driven,
     Fed,
+    SwordBought,
 }
 
 pub fn say(cue: Cue) -> Line {
@@ -155,6 +159,10 @@ pub fn say(cue: Cue) -> Line {
             "It turns and runs. The village scrapes together a few drachmae for you.",
         ),
         Fed => ("", "It has what it came for, and goes."),
+        SwordBought => (
+            "Ploutos",
+            "A xiphos, leaf-bladed, good bronze. Wealth that cannot defend itself is only bait.",
+        ),
     };
     Line { speaker, words }
 }
@@ -186,6 +194,90 @@ impl Tale {
     pub fn line(&self) -> Option<Line> {
         self.spoken.map(|(cue, _)| say(cue))
     }
+    fn wants_sword(&self) -> bool {
+        !self.purse.sword && self.purse.drachmae >= SWORD_COST
+    }
+    /// How many blows one swing counts for.
+    pub fn blows(&self) -> u32 {
+        if self.purse.sword { 2 } else { 1 }
+    }
+
+    /// Everything worth keeping between runs, as lines of `key value`.
+    pub fn save(&self) -> String {
+        let plots: Vec<String> = self
+            .plots
+            .iter()
+            .map(|p| match p {
+                Plot::Bare => "bare".to_string(),
+                Plot::Growing(age) => age.to_string(),
+                Plot::Ripe => "ripe".to_string(),
+            })
+            .collect();
+        format!(
+            "arcadia 1\nchapter {}\nseeds {}\nsheaves {}\ndrachmae {}\nsword {}\nseen {} {}\nplots {}\n",
+            self.chapter as u8,
+            self.purse.seeds,
+            self.purse.sheaves,
+            self.purse.drachmae,
+            self.purse.sword as u8,
+            self.seen_vale as u8,
+            self.seen_town as u8,
+            plots.join(" ")
+        )
+    }
+
+    /// Reads what `save` wrote. `None` for anything else, so a damaged file
+    /// starts the story over instead of half of it.
+    pub fn load(text: &str) -> Option<Self> {
+        let mut lines = text.lines();
+        if lines.next()? != "arcadia 1" {
+            return None;
+        }
+        let mut field = |key: &str| -> Option<Vec<&str>> {
+            let mut words = lines.next()?.split(' ');
+            (words.next()? == key).then(|| words.collect())
+        };
+        let number = |words: &[&str], i: usize| words.get(i)?.parse::<u32>().ok();
+        let chapter = match number(&field("chapter")?, 0)? {
+            0 => Chapter::Arrival,
+            1 => Chapter::Sowing,
+            2 => Chapter::Waiting,
+            3 => Chapter::Reaping,
+            4 => Chapter::Carrying,
+            5 => Chapter::Returning,
+            6 => Chapter::Settled,
+            _ => return None,
+        };
+        let purse = Purse {
+            seeds: number(&field("seeds")?, 0)?,
+            sheaves: number(&field("sheaves")?, 0)?,
+            drachmae: number(&field("drachmae")?, 0)?,
+            sword: number(&field("sword")?, 0)? == 1,
+        };
+        let seen = field("seen")?;
+        let (seen_vale, seen_town) = (number(&seen, 0)? == 1, number(&seen, 1)? == 1);
+        let words = field("plots")?;
+        if words.len() != PLOTS {
+            return None;
+        }
+        let mut plots = [Plot::Bare; PLOTS];
+        for (plot, word) in plots.iter_mut().zip(words) {
+            *plot = match word {
+                "bare" => Plot::Bare,
+                "ripe" => Plot::Ripe,
+                age => Plot::Growing(age.parse::<u32>().ok().filter(|a| *a < GROWTH)?),
+            };
+        }
+        Some(Self {
+            chapter,
+            purse,
+            plots,
+            spoken: None,
+            seen_vale,
+            seen_town,
+        })
+    }
+
     /// Says a line that something outside the story's chapters calls for.
     pub fn tell(&mut self, cue: Cue) {
         self.speak(cue);
@@ -247,6 +339,9 @@ impl Tale {
             Deed::Greet(Who::Ploutos) if self.purse.sheaves > 0 => {
                 Some("Sell your barley to Ploutos")
             }
+            Deed::Greet(Who::Ploutos) if self.wants_sword() => {
+                Some("Buy a bronze sword from Ploutos for 20 drachmae")
+            }
             Deed::Greet(Who::Ploutos) if self.purse.drachmae >= SEED_COST => {
                 Some("Buy barley seed from Ploutos")
             }
@@ -289,6 +384,10 @@ impl Tale {
                     } else {
                         Cue::Sale
                     }
+                } else if self.wants_sword() {
+                    self.purse.drachmae -= SWORD_COST;
+                    self.purse.sword = true;
+                    Cue::SwordBought
                 } else if self.purse.drachmae >= SEED_COST {
                     // Buys enough to fill the plots, or what the purse allows.
                     let want = (PLOTS as u32).saturating_sub(self.purse.seeds).max(1);
@@ -400,6 +499,53 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_story_reads_back_the_same_and_damage_is_refused() {
+        let mut t = Tale::default();
+        t.act(Deed::Greet(Who::Demeter));
+        for i in 0..4 {
+            t.act(Deed::Sow(i));
+        }
+        for _ in 0..100 {
+            t.tick();
+        }
+        t.plots[1] = Plot::Ripe;
+        t.purse.drachmae = 41;
+        t.purse.sword = true;
+        t.arrive("asphodel_vale");
+        let saved = t.save();
+        let back = Tale::load(&saved).expect("reads its own save");
+        assert_eq!(back.save(), saved);
+        assert_eq!(
+            (back.chapter, back.purse, back.plots),
+            (t.chapter, t.purse, t.plots)
+        );
+        assert_eq!(back.line(), None);
+        for bad in [
+            "",
+            "arcadia 2\n",
+            &saved.replace("plots", "plot"),
+            &saved.replace("chapter 1", "chapter 9"),
+            &saved[..saved.len() - 9],
+        ] {
+            assert!(Tale::load(bad).is_none(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_sword_costs_twenty_drachmae_and_doubles_a_blow() {
+        let mut t = Tale {
+            chapter: Chapter::Settled,
+            ..Tale::default()
+        };
+        t.purse.drachmae = 25;
+        assert_eq!(t.blows(), 1);
+        assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::SwordBought));
+        assert_eq!((t.purse.sword, t.purse.drachmae, t.blows()), (true, 5, 2));
+        // Only one sword. After that silver buys seed again.
+        assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::SeedBought));
+    }
+
+    #[test]
     fn a_line_fades_and_every_line_has_words() {
         let mut t = Tale::default();
         t.act(Deed::Greet(Who::Demeter));
@@ -430,6 +576,7 @@ mod tests {
             Taken,
             Driven,
             Fed,
+            SwordBought,
         ] {
             let words = say(cue).words;
             assert!(words.len() > 10 && words.len() < 200, "{cue:?}");

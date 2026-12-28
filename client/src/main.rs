@@ -37,6 +37,9 @@ fn config() -> macroquad::conf::Conf {
         ..Default::default()
     }
 }
+/// Where progress is kept, in the folder the game is run from.
+const SAVE: &str = "arcadia.save";
+
 /// A place and what is needed to draw it.
 struct Stage {
     scene: scene::Scene,
@@ -95,6 +98,19 @@ async fn main() {
         mut exits,
     } = Stage::load(region().as_deref(), pantheon);
     let mut play = play::Play::default();
+    // Progress is kept beside the game unless this is a picture, a
+    // measurement or a fresh start with `--new`.
+    let keeps =
+        !std::env::args().any(|a| ["--preview", "--measure", "--new"].contains(&a.as_str()));
+    let mut kept = String::new();
+    if keeps {
+        let read = std::fs::read_to_string(SAVE).ok();
+        if let Some(tale) = read.as_deref().and_then(hill_game::tale::Tale::load) {
+            play.tale = tale;
+            kept = play.tale.save();
+        }
+    }
+    let mut ticks = 0u32;
     play.enter(&mut scene);
     let mut wash = wash::Wash::new();
     let mut river = hill_game::ladon::River::default();
@@ -236,6 +252,14 @@ async fn main() {
             }
             last = p;
             play.tick(&mut scene, &mut p);
+            ticks += 1;
+            // Write progress down every two seconds, if there is any.
+            if keeps && ticks % 120 == 0 {
+                let now = play.tale.save();
+                if now != kept && std::fs::write(SAVE, &now).is_ok() {
+                    kept = now;
+                }
+            }
             p.step(
                 &scene.field,
                 dir.x,
