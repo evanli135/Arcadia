@@ -574,10 +574,50 @@ def underworld_moth():
     return m
 
 
+def giant_crab():
+    """A crab the size of an ox cart, like the one Hera sent against Heracles."""
+    m = Model("giant_crab")
+    c, belly, claw = ("#B0243A", "#FF8A4A"), ("#E8B08A", "#FFE8C8"), ("#C8303A", "#FFB05A")
+    # Shell: broad, low, and domed, with a pale underside.
+    m.loft([((0, .05, .52), .5, .36), ((0, .05, .6), .86, .56), ((0, .06, .78), .92, .6), ((0, .08, .94), .7, .46), ((0, .1, 1.02), .3, .2), ((0, .1, 1.04), 0, 0)], 12, *c)
+    m.loft([((0, .05, .44), .3, .22), ((0, .05, .52), .5, .36)], 12, *belly)
+    for s in (-1, 1):                                   # spines along the rim, and spots on the back
+        for k in range(4):
+            a = math.radians(18 + 34*k)
+            x, y = s*.9*math.cos(a), .06 - .58*math.sin(a) + .5*k*.08
+            m.loft([((x, y, .72), .07, .07), ((x*1.14, y-.03, .78), 0, 0)], 5, "#FF9A4A", "#FFE0A0")
+        for x, y, r in ((.3, .0, .1), (.52, .2, .075), (.2, .3, .06)):
+            m.ball((s*x, y+.05, .97-.25*x), (r, r, .02), "#FFD070", sides=7)
+    # Eight walking legs, four a side, each bent like a bow and ending in a point.
+    for s in (-1, 1):
+        for k in range(4):
+            y = -.12 + .2*k
+            out = 1.5 - .1*abs(k-1.5)
+            pts = [(s*.6, y, .6), (s*1.02, y+.08*(k-1.5), .98), (s*out, y+.16*(k-1.5), .5), (s*(out+.08), y+.2*(k-1.5), 0)]
+            m.limb(pts, [.1, .085, .06, .012], *c, sides=6)
+            m.ball(pts[1], .1, "#FF7A4A", "#FFC08A", sides=6)
+    # Claws held out in front: the right one is the big crusher.
+    for s, big in ((-1, 1.45), (1, 1.0)):
+        arm = [(s*.62, -.38, .62), (s*.98, -.72, .74), (s*.78, -1.06, .66)]
+        m.limb(arm, [.12, .11*big, .1*big], *c, sides=7)
+        hand = (s*.7, -1.3, .68)
+        m.ball(hand, (.2*big, .26*big, .17*big), *claw, sides=9)
+        tip = (s*.52, -1.3-.5*big, .7)
+        m.limb([plus(hand, (s*.06, -.12*big, .07*big)), (s*.72, -1.3-.34*big, .8+.04*big), tip], [.12*big, .09*big, .01], *claw, sides=6)   # fixed finger
+        m.limb([plus(hand, (-s*.06, -.14*big, -.08*big)), (s*.5, -1.3-.3*big, .52), plus(tip, (0, .02, -.08))], [.09*big, .07*big, .01], "#FFE0A0", "#FFFFFF", sides=6)  # thumb
+    # Eyes on stalks, and a small mouth, so it is more comic than fearsome.
+    for s in (-1, 1):
+        m.tube((s*.2, -.44, .84), (s*.24, -.5, 1.12), .045, .04, *c)
+    eyes(m, .24, -.52, 1.2, .11, "#3A1E5A", look=(.5, -.82, .2))
+    m.loft([((0, -.52, .66), .12, .035), ((0, -.55, .66), .09, .02)], 6, DARK)
+    blush(m, .3, -.5, .7, .06)
+    return m
+
+
 def farm():
     return [chicken(), goose(), goat(), sheep(), pig(), cow(), donkey(), horse()[0], dog(), cat(), bee()]
 
 
 def myth():
     return [winged_horse(), hippocampus(), golden_ram(), ceryneian_hind(), griffin(), bronze_bull(),
-            moon_hare(), ember_salamander(), two_headed_hound(), underworld_moth(), arion_descendant()]
+            moon_hare(), ember_salamander(), two_headed_hound(), underworld_moth(), arion_descendant(), giant_crab()]

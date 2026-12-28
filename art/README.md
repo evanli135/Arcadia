@@ -1,6 +1,6 @@
 # Arcadia art kit
 
-286 low poly models and nine region layouts, styled to match the painted look of the game's opening view: honey sun, indigo shade, lapis and gold.
+287 low poly models and nine region layouts, styled to match the painted look of the game's opening view: honey sun, indigo shade, lapis and gold.
 
 ![Onkeion](previews/onkeion.jpg)
 
