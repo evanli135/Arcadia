@@ -26,6 +26,8 @@ The second act begins once you have driven a monster off. Demeter first asks you
 
 These foes keep their ground until you come within about eleven meters, then chase you, and are tougher than the ones that raid the village. Each trial pays ten drachmae. With all five done, Demeter sends you down the south road to the Sunless Garden, where her veiled daughter gives you one undying seed. Sow it, guard the village for the fifty seconds it takes to ripen, reap it and bring it to Demeter. That ends the story and the raids. The other gods, one in each region, give a few drachmae the first time you speak with them.
 
+You have five hearts, shown under the purse. A monster's touch costs one, at most once a second, and the screen's edge flashes red. Left alone for six seconds you mend half a heart every two. At no hearts you fall: you wake in front of Demeter with full health and lose any barley you were carrying. Ploutos sells a bronze breastplate for 30 drachmae, once you have a sword, that halves each hurt. Drowning in the Ladon is separate and works as before.
+
 Progress is written to `arcadia.save` in the folder the game is run from. Start over with `./hill run -- --new`.
  Arrow keys also look around. Use `./hill run --release` for smoother rendering. Run `./hill run -- --preview` to save the opening view to onkeion.png and exit.
 

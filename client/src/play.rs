@@ -5,6 +5,7 @@ use crate::glb;
 use crate::onkeion::life::Motion;
 use crate::scene::Scene;
 use hill_game::atlas::{self, Side};
+use hill_game::health::{FULL, Health};
 use hill_game::raid::{Event, Kind, Raid};
 use hill_game::tale::{Chapter, Cue, Deed, GOLDEN_GROWTH, GROWTH, Gate, PLOTS, Plot, Tale, Who};
 use hill_game::trial::{Hunt, Trial};
@@ -63,6 +64,7 @@ pub struct Play {
     ended: Option<u32>,
     /// Set when a saved story had already ended, so the words are not repeated.
     pub known_over: bool,
+    pub health: Health,
 }
 
 /// Adds a model standing at `foot`, lit as the scene is.
@@ -312,7 +314,25 @@ impl Play {
 
     /// One physics tick. Barley grows everywhere. Raids happen at Onkeion,
     /// once there is a crop in the ground worth staying for.
-    pub fn tick(&mut self, scene: &mut Scene, p: &mut Walker) {
+    /// True on the tick the player is worn down and falls. They should then
+    /// be woken at `wake_at` in Onkeion.
+    pub fn tick(&mut self, scene: &mut Scene, p: &mut Walker) -> bool {
+        self.step(scene, p);
+        let touched =
+            (scene.home && self.raid.touching) || self.hunt.as_ref().is_some_and(|h| h.1.touching);
+        let fell = self.health.tick(touched, self.tale.armor);
+        if fell {
+            self.tale.fell();
+        }
+        fell
+    }
+
+    /// Where the player wakes after a fall: in front of Demeter.
+    pub fn wake_at(field: &Field) -> (f32, f32) {
+        open_near(field, (DEMETER.0, DEMETER.1 + 2.6))
+    }
+
+    fn step(&mut self, scene: &mut Scene, p: &mut Walker) {
         self.tale.tick();
         if let Some(ticks) = &mut self.ended {
             *ticks += 1;
@@ -322,6 +342,7 @@ impl Play {
         }
         let early = matches!(self.tale.chapter, Chapter::Arrival | Chapter::Sowing);
         if !scene.home || early {
+            self.raid.touching = false;
             return;
         }
         if self.tale.at_peace() {
@@ -461,7 +482,7 @@ impl Play {
         let panel = Color::new(0.1, 0.08, 0.12, 0.72);
         let purse = self.tale.purse;
         let purse = format!(
-            "Seed {}    Barley {}    Drachmae {}{}{}{}",
+            "Seed {}    Barley {}    Drachmae {}{}{}{}{}",
             purse.seeds,
             purse.sheaves,
             purse.drachmae,
@@ -470,6 +491,11 @@ impl Play {
                 (_, true) => "    Sword",
                 _ if self.tale.pickaxe => "    Pick",
                 _ => "",
+            },
+            if self.tale.armor {
+                "    Breastplate"
+            } else {
+                ""
             },
             if purse.golden_seed {
                 "    Undying seed"
@@ -506,6 +532,23 @@ impl Play {
         draw_rectangle(18., 18., wide + 28., 62., panel);
         draw_text(&goal, 32., 42., 20., WHITE);
         draw_text(&purse, 32., 68., 18., Color::from_hex(0xffe9a8));
+        // Five hearts, in halves, under the purse. A hurt flashes the screen's edge.
+        let hearts = FULL as f32 / 2.;
+        draw_rectangle(18., 84., hearts * 26. + 24., 30., panel);
+        for i in 0..FULL / 2 {
+            let x = 32. + i as f32 * 26.;
+            let filled = (self.health.left as f32 / 2. - i as f32).clamp(0., 1.);
+            draw_rectangle(x, 92., 20., 14., Color::from_hex(0x4a2a3a));
+            draw_rectangle(x, 92., 20. * filled, 14., Color::from_hex(0xff5a5a));
+        }
+        if self.health.stung() {
+            let red = Color::new(1., 0.2, 0.2, 0.35);
+            let (w, h) = (screen_width(), screen_height());
+            draw_rectangle(0., 0., w, 26., red);
+            draw_rectangle(0., h - 26., w, 26., red);
+            draw_rectangle(0., 0., 26., h, red);
+            draw_rectangle(w - 26., 0., 26., h, red);
+        }
         let Some(line) = self.tale.line() else {
             return;
         };
@@ -625,6 +668,10 @@ mod tests {
                 walk(&home, from, plot, PLOT_REACH).unwrap();
             }
         }
+        // A fallen player wakes within speaking distance of Demeter.
+        let wake = Play::wake_at(&home);
+        assert!((wake.0 - DEMETER.0).hypot(wake.1 - DEMETER.1) <= TALK_REACH);
+        walk(&home, wake, home.spawn(), 1.).unwrap();
         // The post must not sit where the road's own prompt would hide it.
         assert!((post.0 - gx).hypot(post.1 - gz) > atlas::NEAR + 1.5);
         // Away: every god the art placed, and Ploutos, from each road in.

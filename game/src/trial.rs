@@ -87,6 +87,8 @@ pub const REACH: f32 = crate::raid::REACH;
 #[derive(Clone, Default)]
 pub struct Hunt {
     pub foes: Vec<Foe>,
+    /// True on a tick when a foe is on the player.
+    pub touching: bool,
 }
 
 impl Hunt {
@@ -109,6 +111,7 @@ impl Hunt {
         };
         Self {
             foes: homes.iter().map(foe).collect(),
+            touching: false,
         }
     }
     pub fn cleared(&self) -> bool {
@@ -116,6 +119,7 @@ impl Hunt {
     }
 
     pub fn tick(&mut self, field: &Field, player: &mut Walker) {
+        self.touching = false;
         for foe in self.foes.iter_mut().filter(|f| !f.gone) {
             foe.stung = foe.stung.saturating_add(1);
             let here = (foe.x, foe.z);
@@ -165,6 +169,7 @@ impl Hunt {
             let gap = px.hypot(pz);
             if foe.roused && gap < TOUCH && gap > 0.01 {
                 player.shove(px / gap * 1.2, pz / gap * 1.2);
+                self.touching = true;
             }
         }
     }

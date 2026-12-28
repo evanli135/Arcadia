@@ -10,6 +10,7 @@ Use a fixed-step world with commands in and read-only snapshots out. MVC can org
 | game/src/walk.rs | Continuous terrain height, path, solid footprints and movement with acceleration and sliding. Regions bring their own height and blocked grids, bounds, slope limit and spawn point |
 | game/src/atlas.rs | Which places border which, and the reachable spot where each road leaves a place |
 | game/src/raid.rs | Monsters that walk in by a road, hunt the nearest villager, are knocked back by blows and run when beaten |
+| game/src/health.rs | The player's hearts: hurt by a monster's touch, halved by armor, mending after a rest, and falling at none |
 | game/src/trial.rs | The five trials of the outlying regions, and foes that keep their ground until the player comes near, then give chase |
 | game/src/tale.rs | The story script and the work it asks for: chapters, spoken lines, plots, purse, sowing, reaping and selling |
 | game/src/ladon.rs | Channel limits, shared wave height, flow and rigid crate dynamics |

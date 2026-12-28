@@ -248,12 +248,16 @@ async fn main() {
         let dir = (forward * axis(KeyCode::W, KeyCode::S)
             + forward.cross(Vec3::Y) * axis(KeyCode::D, KeyCode::A))
         .normalize_or_zero();
+        let mut fallen = false;
         for _ in 0..clock.advance_physics(dt as f64) {
             if scene.home {
                 river.step();
             }
             last = p;
-            play.tick(&mut scene, &mut p);
+            if play.tick(&mut scene, &mut p) {
+                fallen = true;
+                break;
+            }
             ticks += 1;
             // Write progress down every two seconds, if there is any.
             if keeps && ticks.is_multiple_of(120) {
@@ -275,6 +279,35 @@ async fn main() {
                 pitch = -0.045;
                 break;
             }
+        }
+        if fallen {
+            // Worn down by a monster: the player wakes at Demeter's temple.
+            clear_background(Color::from_hex(0x1e1230));
+            let words = "You fall. Someone carries you home.";
+            let wide = measure_text(words, None, 34, 1.).width;
+            draw_text(
+                words,
+                (screen_width() - wide) * 0.5,
+                screen_height() * 0.5,
+                34.,
+                WHITE,
+            );
+            next_frame().await;
+            if !scene.home {
+                Stage {
+                    scene,
+                    breeze,
+                    heavens,
+                    air,
+                    exits,
+                } = Stage::load(None, pantheon);
+                play.enter(&mut scene);
+            }
+            p = Walker::at(play::Play::wake_at(&scene.field));
+            last = p;
+            (yaw, pitch) = (0., 0.);
+            clock = Clock::default();
+            continue;
         }
         let t = clock.fraction();
         let x = last.x + (p.x - last.x) * t;

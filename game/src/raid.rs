@@ -96,6 +96,8 @@ pub struct Raid {
     pub beast: Option<Beast>,
     /// Which villagers are gone until the beast is.
     pub taken: Vec<bool>,
+    /// True on a tick when the beast is on the player.
+    pub touching: bool,
     waited: u32,
     raids: u32,
 }
@@ -110,6 +112,7 @@ impl Raid {
         player: &mut Walker,
         gate_shut: bool,
     ) -> Option<Event> {
+        self.touching = false;
         self.taken.resize(villagers.len(), false);
         let Some(beast) = &mut self.beast else {
             self.waited += 1;
@@ -246,9 +249,12 @@ impl Raid {
         // Touching the player knocks them back.
         let (px, pz) = (player.x - beast.x, player.z - beast.z);
         let gap = px.hypot(pz);
-        if gap < TOUCH && gap > 0.01 && beast.mood != Mood::Leaving && player.dead_ticks == 0 {
+        let touching =
+            gap < TOUCH && gap > 0.01 && beast.mood != Mood::Leaving && player.dead_ticks == 0;
+        if touching {
             player.shove(px / gap * 1.2, pz / gap * 1.2);
         }
+        self.touching = touching;
         event
     }
 

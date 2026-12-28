@@ -20,6 +20,8 @@ pub const PRICE: u32 = 3;
 pub const SEED_COST: u32 = 1;
 /// A bronze xiphos. With it each blow counts for two.
 pub const SWORD_COST: u32 = 20;
+/// A bronze breastplate. In it a monster's touch hurts half as much.
+pub const ARMOR_COST: u32 = 30;
 /// What it costs to mend a broken gate, and what a god gives on first meeting.
 pub const MEND_COST: u32 = 3;
 pub const FAVOR: u32 = 5;
@@ -187,6 +189,8 @@ pub enum Cue {
     Driven,
     Fed,
     SwordBought,
+    ArmorBought,
+    Fell,
     KeepThemSafe,
     Errand,
     ErrandAgain,
@@ -223,7 +227,7 @@ pub enum Cue {
     WonFallow,
 }
 
-pub const CUES: [Cue; 54] = {
+pub const CUES: [Cue; 56] = {
     use Cue::*;
     [
         Welcome,
@@ -246,6 +250,8 @@ pub const CUES: [Cue; 54] = {
         Driven,
         Fed,
         SwordBought,
+        ArmorBought,
+        Fell,
         KeepThemSafe,
         Errand,
         ErrandAgain,
@@ -347,6 +353,14 @@ pub fn say(cue: Cue) -> Line {
             "It turns and runs. The village scrapes together a few drachmae for you.",
         ),
         Fed => ("", "It has what it came for, and goes."),
+        ArmorBought => (
+            "Ploutos",
+            "A breastplate, hammered to fit. It will not stop a boar. It will make the boar work for it.",
+        ),
+        Fell => (
+            "Demeter",
+            "I found you on the road and carried you home. The barley you had on you is gone. Rest, then go again.",
+        ),
         SwordBought => (
             "Ploutos",
             "A xiphos, leaf-bladed, good bronze. Wealth that cannot defend itself is only bait.",
@@ -491,6 +505,7 @@ pub struct Tale {
     mined: u32,
     /// Hephaestus's sword, which makes each blow count for three.
     pub forged: bool,
+    pub armor: bool,
     /// The line being spoken and the ticks it has left.
     spoken: Option<(Cue, u32)>,
     seen_vale: bool,
@@ -575,8 +590,17 @@ impl Tale {
     pub fn at_peace(&self) -> bool {
         self.chapter == Chapter::Peace
     }
+    fn wants_armor(&self) -> bool {
+        !self.armor && self.purse.drachmae >= ARMOR_COST
+    }
+    /// The player was worn down and has been carried home. What they were
+    /// carrying to market is lost.
+    pub fn fell(&mut self) {
+        self.purse.sheaves = 0;
+        self.speak(Cue::Fell);
+    }
     fn wants_sword(&self) -> bool {
-        !self.purse.sword && self.purse.drachmae >= SWORD_COST
+        !self.purse.sword && !self.forged && self.purse.drachmae >= SWORD_COST
     }
     /// How many blows one swing counts for.
     pub fn blows(&self) -> u32 {
@@ -615,7 +639,7 @@ impl Tale {
             .collect();
         let p = self.purse;
         format!(
-            "arcadia 3\nchapter {}\npurse {} {} {}\nflags {} {} {} {} {}\ngate {}\nmet {}\ndriven {}\ntrials {} {} {} {} {}\nplots {}\n",
+            "arcadia 3\nchapter {}\npurse {} {} {}\nflags {} {} {} {} {}\ngate {}\nmet {}\ndriven {}\ntrials {} {} {} {} {}\nplots {}\narmor {}\n",
             CHAPTERS
                 .iter()
                 .position(|c| *c == self.chapter)
@@ -636,7 +660,8 @@ impl Tale {
             self.ore,
             self.mined,
             self.forged as u8,
-            plots.join(" ")
+            plots.join(" "),
+            self.armor as u8
         )
     }
 
@@ -684,6 +709,13 @@ impl Tale {
                 w => Plot::Growing(age(w, GROWTH)?),
             };
         }
+        // Saves from before armor end at the plots.
+        let armor = match lines.next() {
+            None => false,
+            Some("armor 0") => false,
+            Some("armor 1") => true,
+            Some(_) => return None,
+        };
         Some(Self {
             chapter,
             purse: Purse {
@@ -703,6 +735,7 @@ impl Tale {
             ore: trials[2],
             mined: trials[3],
             forged: trials[4] == 1,
+            armor,
             spoken: None,
             seen_vale: flags[3] == 1,
             seen_town: flags[4] == 1,
@@ -789,6 +822,9 @@ impl Tale {
             Deed::Greet(Who::Ploutos) if self.wants_sword() => {
                 fixed("Buy a bronze sword from Ploutos for 20 drachmae")
             }
+            Deed::Greet(Who::Ploutos) if self.wants_armor() => {
+                fixed("Buy a bronze breastplate from Ploutos for 30 drachmae")
+            }
             Deed::Greet(Who::Ploutos) if self.purse.drachmae >= SEED_COST => {
                 fixed("Buy barley seed from Ploutos")
             }
@@ -865,6 +901,10 @@ impl Tale {
                     self.purse.drachmae -= SWORD_COST;
                     self.purse.sword = true;
                     Cue::SwordBought
+                } else if self.wants_armor() {
+                    self.purse.drachmae -= ARMOR_COST;
+                    self.armor = true;
+                    Cue::ArmorBought
                 } else if self.purse.drachmae >= SEED_COST {
                     // Buys enough to fill the plots, or what the purse allows.
                     let want = (PLOTS as u32).saturating_sub(self.purse.seeds).max(1);
@@ -1080,7 +1120,7 @@ mod tests {
             "arcadia 9\n",
             &saved.replace("plots", "plot"),
             &saved.replace("chapter 1", "chapter 99"),
-            &saved[..saved.len() - 9],
+            &saved[..saved.len() - 20],
         ] {
             assert!(Tale::load(bad).is_none(), "{bad:?}");
         }
@@ -1176,6 +1216,33 @@ mod tests {
         assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::Ending));
         assert!(t.at_peace() && !t.purse.ambrosia);
         assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::Blessing));
+    }
+
+    #[test]
+    fn armor_is_sold_after_the_sword_and_a_fall_costs_the_barley() {
+        let mut t = Tale::default();
+        t.purse.drachmae = SWORD_COST + ARMOR_COST + 2;
+        assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::SwordBought));
+        assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::ArmorBought));
+        assert!(t.armor && t.purse.drachmae == 2);
+        assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::SeedBought));
+        t.purse.sheaves = 4;
+        let silver = t.purse.drachmae;
+        t.fell();
+        assert_eq!((t.purse.sheaves, t.purse.drachmae), (0, silver));
+        assert_eq!(t.line().map(|l| l.speaker), Some("Demeter"));
+        // Armor is kept in the save, and a save from before armor still reads.
+        let saved = t.save();
+        assert!(Tale::load(&saved).unwrap().armor);
+        let older = saved.replace("armor 1\n", "");
+        assert!(!Tale::load(&older).unwrap().armor);
+        // With the forged sword in hand, Ploutos no longer offers his.
+        let mut t = Tale {
+            forged: true,
+            ..Tale::default()
+        };
+        t.purse.drachmae = SWORD_COST;
+        assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::SeedBought));
     }
 
     #[test]
