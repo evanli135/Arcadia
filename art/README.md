@@ -1,0 +1,59 @@
+# Arcadia art kit
+
+236 low poly models and nine region layouts, styled to match the painted look of the game's opening view: honey sun, indigo shade, lapis and gold.
+
+![Onkeion](previews/onkeion.jpg)
+
+Nothing here is wired into the game yet, and no file outside this folder was changed.
+
+## Models
+
+`models/` has one `.glb` per model. Crops come in growth stages `_1`, `_2` and `_3`.
+
+- One meter per unit, Y up, pivot at ground level. Hand tools pivot at the grip.
+- Creatures and characters face +Z.
+- Colors are vertex colors, stored linear as glTF requires. There are no textures.
+- Soft contact shadows are already painted into the colors.
+- Parts that glow use their own `glow_RRGGBB` material.
+- No skeletons, animations or tool sockets yet.
+
+A loader for `client/src/geometry.rs` would need to convert the colors from linear to sRGB and split meshes to fit 16-bit indices.
+
+## Regions
+
+Layouts live in `blender/arcadia/worlds.py`. To build a `.glb` of each one in `regions/` (not committed, about 37 MB):
+
+    python3 art/blender/export_models.py
+
+It needs Python 3 and numpy.
+
+Some working names differ from `docs/arcadia.md`:
+
+| Here | In the design doc |
+|---|---|
+| Ladon Waters | Ladon River |
+| Singing Hills | Suning Hills |
+| Thelpusa | Thulpusa |
+| Red Fallow | closest to Broken Marches |
+| not modeled yet | The Hollow, and the wall and east gate |
+
+## Blender
+
+Needs Blender 4.0 or newer. From the repo folder:
+
+    /Applications/Blender.app/Contents/MacOS/Blender --python art/blender/build_in_blender.py
+
+This builds a scene per region and a library of every model, then saves `art/arcadia.blend`. Add `-- onkeion silverwood` for only some regions, `-- --render` to save pictures, or `-- --overwrite` to replace an existing file. The script has not been run in Blender yet, so expect a fix or two.
+
+## Editing
+
+| File in `blender/arcadia/` | Holds |
+|---|---|
+| `flora.py` | Crops, trees, wild plants |
+| `fauna.py` | Farm animals and mythical creatures |
+| `people.py` | Farmer, villagers, gods, tools |
+| `places.py` | Buildings, landmarks, props |
+| `worlds.py` | Region terrain, layout, light, camera |
+| `kit.py` | Basic shapes and baked shading |
+
+Pictures in `previews/` come from a separate preview renderer. The game and Blender will light these models a little differently.
