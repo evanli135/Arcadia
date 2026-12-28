@@ -1,0 +1,10 @@
+[package]
+name = "hill-client"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+hill-engine = { path = "../engine" }
+hill-game = { path = "../game" }
+macroquad = "0.4.16"

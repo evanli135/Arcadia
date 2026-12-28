@@ -1,0 +1,213 @@
+pub mod heavens;
+pub mod light;
+mod village;
+use crate::geometry::*;
+use hill_game::walk::{Field, ground, path};
+use macroquad::prelude::*;
+const X: Vec3 = Vec3::X;
+const Y: Vec3 = Vec3::Y;
+const Z: Vec3 = Vec3::Z;
+fn base(x: f32, z: f32) -> Vec3 {
+    vec3(x, ground(x, z), z)
+}
+fn road(x: f32, z: f32) -> f32 {
+    (x - path(z)).abs().min((z + 2. + 0.22 * x).abs() * 1.23)
+}
+fn land(m: &mut Batch) {
+    let point = |i: i32, j: i32| {
+        let x = i as f32 * 0.4;
+        let z = j as f32 * 0.4;
+        let p = base(x, z);
+        let t = (road(x, z) - 1.05 + 0.11 * (x * 4. + z * 2.).sin()).clamp(0., 1.);
+        let grass = mix(
+            rgb(0x829847),
+            rgb(0xc5bf56),
+            0.5 + 0.5 * (x * 0.7 + z * 0.6).sin(),
+        );
+        (p, mix(rgb(0xe9a46d), grass, t))
+    };
+    for i in -63..80 {
+        for j in -80..80 {
+            let (a, b, c, d) = (
+                point(i, j),
+                point(i + 1, j),
+                point(i + 1, j + 1),
+                point(i, j + 1),
+            );
+            m.face([a.0, b.0, c.0], [a.1, b.1, c.1]);
+            m.face([a.0, c.0, d.0], [a.1, c.1, d.1]);
+        }
+    }
+    for i in 0..48 {
+        let a = dir(i as f32 * 0.131);
+        m.crown(
+            a * (55. + rnd() * 12.) - Y * 3.,
+            vec3(19., 9. + rnd() * 15., 18.),
+            if i % 2 == 0 { 0x985caf } else { 0x624198 },
+        );
+        m.crown(a * 39. - Y * 3., vec3(13., 6. + rnd() * 6., 11.), 0x41675d);
+    }
+    m.block(vec3(-24., -1.62, 0.), vec3(15., 0.1, 64.), 0x36babc);
+    for _ in 0..600 {
+        let p = vec3(-19. - rnd() * 10., -1.56, rnd() * 54. - 27.);
+        m.moving_face(
+            [p, p + X * rnd(), p + Z * 0.08],
+            [rgb(0xa2ede0); 3],
+            [vec2(-1., p.x * 3. + p.z * 4.); 3],
+        );
+    }
+}
+fn tree(m: &mut Batch, f: &mut Field, x: f32, z: f32, pine: bool) {
+    let p = base(x, z);
+    f.add(x, z, 0.6, 0.6);
+    let h = 2.2 + rnd() * 1.4;
+    m.rod(p - Y * 0.4, p + Y * h, 0.32, 0.15, 0x72412a);
+    if pine {
+        m.crown(p + Y * (h + 0.9), vec3(0.98, h + 1.4, 0.98), 0x207260);
+    } else {
+        for i in 0..6 {
+            let q = p + dir(i as f32 * 1.05) * (1. + rnd()) + Y * (h + rnd());
+            m.rod(p + Y * h * 0.52, q, 0.16, 0.05, 0x673a32);
+            m.crown(
+                q,
+                vec3(1.6, 1.1, 1.5),
+                if i % 2 == 0 { 0x67a440 } else { 0x39905b },
+            );
+            for _ in 0..6 {
+                m.crown(
+                    q + dir(rnd() * std::f32::consts::TAU) * 1.18 + Y * (rnd() - 0.45),
+                    vec3(0.62, 0.56, 0.63),
+                    0x849941,
+                );
+            }
+        }
+    }
+}
+fn meadow(m: &mut Batch) {
+    for _ in 0..24000 {
+        let x = rnd() * 42. - 18.;
+        let z = rnd() * 48. - 24.;
+        let p = base(x, z);
+        if road(x, z) < 1.2 + rnd() * 0.55 {
+            if rnd() < 0.09 {
+                m.crown(p, vec3(0.085, 0.033, 0.062), 0xdca775);
+            }
+            continue;
+        }
+        let wheat = x > 3.5 && x < 13. && z > 1. && z < 8.;
+        let h = if wheat {
+            0.52 + rnd() * 0.28
+        } else {
+            0.11 + 0.35 * rnd()
+        };
+        let tip = vec2(h, x * 0.91 + z * 0.54);
+        let rooted = [Vec2::ZERO, Vec2::ZERO, tip];
+        let c = if wheat {
+            rgb(0xffca56)
+        } else {
+            mix(rgb(0x2d9557), rgb(0xbabb40), rnd())
+        };
+        for i in 0..3 {
+            let v = dir(i as f32 * 2.1 + x);
+            let a = p + v * 0.057 - Y * 0.035;
+            m.moving_face(
+                [a - v * 0.037, a + v * 0.037, a + Y * h + v * 0.13],
+                [tint(c, 0.53), tint(c, 0.75), tint(c, 1.25)],
+                rooted,
+            );
+        }
+        if wheat || rnd() < 0.11 {
+            let q = p + Y * h + X * (0.13 * (x * 3. + z).sin());
+            for v in [X, Z] {
+                m.moving_face(
+                    [p - Y * 0.03 - v * 0.013, p - Y * 0.03 + v * 0.013, q],
+                    [c; 3],
+                    rooted,
+                );
+            }
+            if wheat {
+                for i in 0..5 {
+                    let a = q + Y * (i as f32 * 0.028 - 0.05);
+                    let v = dir(i as f32 * 2.4 + x) * 0.038;
+                    m.moving_face(
+                        [a - v * 0.4, a + v, a + Y * 0.086 + v * 1.25],
+                        [rgb(0xe89929), rgb(0xffcb51), rgb(0xfff39d)],
+                        [tip; 3],
+                    );
+                }
+            } else {
+                let col = rgb([0xfff6ca, 0xffae22, 0xef4728, 0xab6dda][rand::gen_range(0, 4)]);
+                for i in 0..5 {
+                    let v = dir(i as f32 * 1.257 + x) * 0.065 + Y * 0.038;
+                    let w = v.cross(Y) * 0.55;
+                    m.moving_face(
+                        [q, q + v - w, q + v + w],
+                        [rgb(0xffaf39), col, col],
+                        [tip; 3],
+                    );
+                }
+            }
+        }
+    }
+}
+pub fn build() -> (Field, Batch, Batch, Texture2D) {
+    rand::srand(82);
+    let mut f = Field::default();
+    let mut m = Batch::default();
+    land(&mut m);
+    for (x, z) in [(-7., -5.), (7., -8.), (12., -15.), (-9., 11.), (10., 15.)] {
+        village::house(&mut m, &mut f, x, z);
+    }
+    village::shrine(&mut m, &mut f);
+    for (x, z) in [
+        (-3.4, 4.),
+        (6.8, 9.),
+        (-12., -8.),
+        (15., 0.),
+        (-8., 18.),
+        (4., -16.),
+        (-10., 2.),
+        (13., 8.),
+    ] {
+        tree(&mut m, &mut f, x, z, false);
+    }
+    for i in 0..68 {
+        let p = dir(i as f32 * 0.093) * (23. + rnd() * 5.);
+        if p.x > -17. {
+            tree(&mut m, &mut f, p.x, p.z, true);
+        }
+    }
+    for i in 0..18 {
+        let x = -16. + rnd() * 2.;
+        let z = i as f32 * 2.6 - 22.;
+        tree(&mut m, &mut f, x, z, i % 5 != 0);
+    }
+    for i in 0..9 {
+        let a = base(3.5 + i as f32 * 1.15, 0.9);
+        m.rod(a - Y * 0.2, a + Y * 0.88, 0.075, 0.06, 0x915430);
+        if i < 8 {
+            let b = base(a.x + 1.15, 0.9);
+            for h in [0.34, 0.68] {
+                m.rod(a + Y * h, b + Y * h, 0.05, 0.05, 0xaf7540);
+            }
+        }
+    }
+    f.add(8.1, 0.9, 9.35, 0.15);
+    meadow(&mut m);
+    // Clay vessels beside the cottage.
+    for (x, z, h) in [(-4.5, -2.1, 0.72), (-5.2, -1.96, 0.48), (5.1, -5.1, 0.82)] {
+        let p = base(x, z);
+        for (a, b, r, s, c) in [
+            (0., 0.5, 0.21, 0.39, 0xb44729),
+            (0.5, 0.58, 0.39, 0.39, 0x4c3030),
+            (0.58, 0.83, 0.39, 0.19, 0xe57c3b),
+            (0.83, 1., 0.19, 0.21, 0x9e4329),
+        ] {
+            m.rod(p + Y * a * h, p + Y * b * h, r * h, s * h, c);
+        }
+        f.add(x, z, h * 0.6, h * 0.6);
+    }
+    let map = light::bake(&mut m);
+    (f, m, light::sky(), map)
+}
+pub use village::offering;

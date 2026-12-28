@@ -1,0 +1,30 @@
+# First-person client and simulation
+
+Use a fixed-step world with commands in and read-only snapshots out. MVC can organize a trading screen. For the world, a villager, an input device and a scripted test should all be able to request the same action. One simulation validates it and commits the outcome, even with no camera present.
+
+## Current source map
+
+| File | Responsibility |
+|---|---|
+| engine/src/lib.rs | Accumulate time at 30 Hz and expose a fractional tick for interpolation |
+| game/src/walk.rs | Continuous terrain height, path, solid footprints and movement with acceleration and sliding |
+| game/src/lib.rs | Legacy turnip rules for client/examples/farm.rs |
+| client/src/main.rs | Input, two movement substeps per tick, interpolated eye position, look controls, preview capture and frame submission |
+| client/src/wash.rs and wash.frag | Render at physical display resolution, supersample smaller windows and apply limited sharpening and paper texture before drawing UI |
+| client/src/geometry.rs | Reusable colored triangle batches and geometry helpers |
+| client/src/onkeion/mod.rs | Place landscape, river, vegetation and buildings with a repeatable seed |
+| client/src/onkeion/village.rs | Assemble houses, awnings, shrine and obstacle footprints |
+| client/src/onkeion/light.rs | Build sky and bake a directional shadow map at startup |
+
+Use meters with positive Y up, negative Z north and positive X east. The first-person eye sits 1.62 m above terrain. Keep look responsive at render cadence. Interpolate position between completed ticks. The current controller uses axis-separated horizontal collision, a fixed footprint and terrain height. It does not model vertical impacts or walkable steps.
+
+## Next changes in dependency order
+
+1. Extract game/src/regions/onkeion.rs. Move landmark transforms, dimensions and solid definitions out of the mesh builder into a shared layout. Right now the client populates Field during construction. Make headless tests load the same layout as the client. Keep decorative random numbers independent of gameplay seeds.
+2. Extract client/src/input.rs and camera.rs. Map controls into movement and use commands. Validate tool reach from the simulated eye, excluding decorative head motion. Offer head bob and sensitivity settings.
+3. Add engine/src/physics.rs for Rapier capsule sweeps, slope limits, stepping and dynamic contacts. Keep a shared terrain height source for render vertices and colliders. Test approaching stairs, stopping on slopes and running diagonally into corners.
+4. Add game/src/world.rs and terrain.rs. Own the tick order and editable chunks here. Rebuild only dirty collision and render chunks after digging. Keep moisture and flow in game/src/water.rs. Save changed cells against a versioned layout.
+5. Add actors, jobs and combat as systems over shared actor data when villagers arrive. Start with ordinary structs and introduce hecs for shared components. Publish effects after simulation commits. Store persistent IDs separately from physics or ECS handles.
+6. Profile rendering before extending the map. The prototype submits every batch every frame and lighting is static. Split by region bounds for culling, instance vegetation, then test a moving sun and dynamic shadows. Keep renderer resources inside the client.
+
+For each biome, preserve a recognizable homeward landmark, a readable walkable path and a distinct lighting palette. Use Onkeion's ochre paths, teal shutters, honey-colored fields and shrine silhouette as the baseline. Check the opening view plus the riverbank and cottage courtyards at player eye height.

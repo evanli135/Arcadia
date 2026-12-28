@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
+if [ -z "${SDKROOT:-}" ] && [ -d "$sdk" ]; then
+    export SDKROOT="$sdk"
+fi
+exec cargo "$@"

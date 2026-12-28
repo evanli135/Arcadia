@@ -1,0 +1,31 @@
+# Blue Hill
+
+A custom Rust 2024 engine and fantasy homestead game. Initial target is single-player desktop with an unseen first-person player and a persistent local world.
+
+## Play the prototype
+
+Run `./hill run` from this folder. The wrapper forwards arguments to Cargo and selects the installed macOS 26.5 SDK when available and SDKROOT is unset. The local linker failed on the default 27.0 SDK. On other setups use `cargo run` directly.
+
+Click the game window to capture the mouse. Walk with WASD, hold left Shift to run and press Esc to release the pointer. Arrow keys also look around. Use `./hill run --release` for smoother rendering. Run `./hill run -- --preview` to save the opening view to onkeion.png and exit.
+
+![First-person view of Onkeion](onkeion.png)
+
+This is a bounded walking study. The terrain sets eye height and simple footprints block movement. Buildings, crops and the river are scenery. The original orthographic turnip demo remains available through `./hill run --example farm`. In that example press E on a plot to plant or harvest after five seconds and E on the gold mat to sell.
+
+Run `./hill test --workspace` and `./hill clippy --workspace --all-targets -- -D warnings`.
+
+## Architecture
+
+Use a fixed-step simulation with separate presentation and input. Keep MVC for future menus if helpful. See the [source layout and implementation sequence](client/src/ARCHITECTURE.md).
+
+## Technology decisions
+
+- Keep Macroquad as the initial platform layer. Before producing environment art, benchmark a representative farm with animated animals, vegetation and shadows. Target 60 fps at 1080p on a named baseline machine. If batching or custom lighting needs more control, implement a winit + wgpu + WGSL backend behind the same scene interface. Maintain one backend at a time.
+- Author meshes in Blender and export GLB. Use one meter per unit, ground-level pivots and named sockets for tools. Validate one animated character and one modular house before scaling up asset production.
+- Use flat tile arrays for soil, fences and building footprints. Store actors separately with stable IDs. Introduce hecs when actors share enough behavior to justify component queries. Start with grid A* for animals and monsters. Add Rapier 3D if slopes and moving colliders require it.
+- Plan Serde + RON for item, species, crop, loot and recipe definitions. Validate IDs and references at startup. Use versioned JSON saves with a world seed, calendar, random state, entity IDs, placed objects, inventories and pending jobs. Write a temporary file and atomically rename it, retaining a backup. Test migrations and save/load equivalence.
+- Start with explicit Rust systems. Add tracing for frame timings and transaction failures. Evaluate Kira for layered ambience and positional effects once the first zone is playable.
+
+## Arcadia roadmap
+
+See [Arcadia architecture and milestones](docs/arcadia.md) for the proposed world, physics, village simulation, and delivery plan. It supersedes the original development order. The legacy demo’s gold mat is a temporary stand-in for the street market in Thulpusa.
