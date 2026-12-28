@@ -1,5 +1,6 @@
 pub mod heavens;
 pub mod light;
+mod residents;
 mod village;
 use crate::geometry::*;
 use hill_game::walk::{Field, ground, path};
@@ -150,15 +151,37 @@ fn meadow(m: &mut Batch) {
         }
     }
 }
-pub fn build() -> (Field, Batch, Batch, Texture2D) {
+pub struct Scene {
+    pub field: Field,
+    /// Lit by the sun and shade material.
+    pub mesh: Batch,
+    /// Drawn at full brightness.
+    pub glow: Batch,
+    pub sky: Batch,
+    pub shadows: Texture2D,
+}
+pub fn build(pantheon: bool) -> Scene {
     rand::srand(82);
     let mut f = Field::default();
     let mut m = Batch::default();
     land(&mut m);
-    for (x, z) in [(-7., -5.), (7., -8.), (12., -15.), (-9., 11.), (10., 15.)] {
-        village::house(&mut m, &mut f, x, z);
+    solids(&mut m, &mut f);
+    let glow = residents::place(&mut m, &mut f, pantheon);
+    let shadows = light::bake(&mut m);
+    Scene {
+        field: f,
+        mesh: m,
+        glow,
+        sky: light::sky(),
+        shadows,
     }
-    village::shrine(&mut m, &mut f);
+}
+/// Buildings, trees, crops and vessels.
+fn solids(m: &mut Batch, f: &mut Field) {
+    for (x, z) in [(-7., -5.), (7., -8.), (12., -15.), (-9., 11.), (10., 15.)] {
+        village::house(m, f, x, z);
+    }
+    village::shrine(m, f);
     for (x, z) in [
         (-3.4, 4.),
         (6.8, 9.),
@@ -169,18 +192,18 @@ pub fn build() -> (Field, Batch, Batch, Texture2D) {
         (-10., 2.),
         (13., 8.),
     ] {
-        tree(&mut m, &mut f, x, z, false);
+        tree(m, f, x, z, false);
     }
     for i in 0..68 {
         let p = dir(i as f32 * 0.093) * (23. + rnd() * 5.);
         if p.x > -17. {
-            tree(&mut m, &mut f, p.x, p.z, true);
+            tree(m, f, p.x, p.z, true);
         }
     }
     for i in 0..18 {
         let x = -16. + rnd() * 2.;
         let z = i as f32 * 2.6 - 22.;
-        tree(&mut m, &mut f, x, z, i % 5 != 0);
+        tree(m, f, x, z, i % 5 != 0);
     }
     for i in 0..9 {
         let a = base(3.5 + i as f32 * 1.15, 0.9);
@@ -193,7 +216,7 @@ pub fn build() -> (Field, Batch, Batch, Texture2D) {
         }
     }
     f.add(8.1, 0.9, 9.35, 0.15);
-    meadow(&mut m);
+    meadow(m);
     // Clay vessels beside the cottage.
     for (x, z, h) in [(-4.5, -2.1, 0.72), (-5.2, -1.96, 0.48), (5.1, -5.1, 0.82)] {
         let p = base(x, z);
@@ -207,7 +230,5 @@ pub fn build() -> (Field, Batch, Batch, Texture2D) {
         }
         f.add(x, z, h * 0.6, h * 0.6);
     }
-    let map = light::bake(&mut m);
-    (f, m, light::sky(), map)
 }
 pub use village::offering;

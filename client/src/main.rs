@@ -1,6 +1,7 @@
 mod breeze;
 mod depth;
 mod geometry;
+mod glb;
 mod onkeion;
 mod wash;
 use hill_engine::{Clock, HZ};
@@ -23,8 +24,9 @@ fn config() -> macroquad::conf::Conf {
 }
 #[macroquad::main(config)]
 async fn main() {
-    let (field, mesh, sky, map) = onkeion::build();
-    let breeze = breeze::material(map);
+    let pantheon = std::env::args().any(|a| a == "--pantheon");
+    let scene = onkeion::build(pantheon);
+    let breeze = breeze::material(scene.shadows);
     let heavens = onkeion::heavens::material();
     heavens.set_uniform("sun", onkeion::light::SUN.normalize());
     let mut wash = wash::Wash::new();
@@ -69,7 +71,7 @@ async fn main() {
         for _ in 0..clock.advance(dt as f64) * 2 {
             last = p;
             p.step(
-                &field,
+                &scene.field,
                 dir.x,
                 dir.z,
                 is_key_down(KeyCode::LeftShift),
@@ -112,13 +114,14 @@ async fn main() {
         let time = if preview { 0. } else { get_time() as f32 };
         heavens.set_uniform("seconds", time);
         gl_use_material(&heavens);
-        sky.draw();
+        scene.sky.draw();
         gl_use_default_material();
         set_camera(&depth::Layer(camera(eye), false));
         breeze.set_uniform("seconds", time);
         gl_use_material(&breeze);
-        mesh.draw();
+        scene.mesh.draw();
         gl_use_default_material();
+        scene.glow.draw();
         onkeion::offering(time).draw();
         breeze::pollen(time, eye, view).draw();
         set_default_camera();

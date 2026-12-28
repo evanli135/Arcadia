@@ -4,7 +4,7 @@
 
 ![Onkeion](previews/onkeion.jpg)
 
-Nothing here is wired into the game yet, and no file outside this folder was changed.
+The game loads these through `client/src/glb.rs`. To add someone to the hamlet, add a line to `client/src/onkeion/residents.rs`: model, x, z, turn in degrees, scale.
 
 ## Models
 
@@ -16,8 +16,6 @@ Nothing here is wired into the game yet, and no file outside this folder was cha
 - Soft contact shadows are already painted into the colors.
 - Parts that glow use their own `glow_RRGGBB` material.
 - No skeletons, animations or tool sockets yet.
-
-A loader for `client/src/geometry.rs` would need to convert the colors from linear to sRGB and split meshes to fit 16-bit indices.
 
 ## Regions
 

@@ -10,7 +10,9 @@ Click the game window to capture the mouse. Walk with WASD, hold left Shift to r
 
 ![First-person view of Onkeion](onkeion.png)
 
-This is a bounded walking study. The terrain sets eye height and simple footprints block movement. Buildings, crops and the river are scenery. The original orthographic turnip demo remains available through `./hill run --example farm`. In that example press E on a plot to plant or harvest after five seconds and E on the gold mat to sell.
+This is a bounded walking study. The terrain sets eye height and simple footprints block movement. Buildings, crops and the river are scenery. Animals, villagers and Demeter are models from [art](art/README.md) and stand still for now. Run `./hill run -- --pantheon` to meet the other gods and mythical creatures.
+
+The original orthographic turnip demo remains available through `./hill run --example farm`. In that example press E on a plot to plant or harvest after five seconds and E on the gold mat to sell.
 
 Run `./hill test --workspace` and `./hill clippy --workspace --all-targets -- -D warnings`.
 
