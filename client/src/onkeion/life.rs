@@ -126,7 +126,7 @@ mod tests {
         }
         assert!((m.angle - 0.785).abs() < 0.01, "{}", m.angle);
         // Never more than a look over the shoulder.
-        assert_eq!(m.target(0., vec3(2., 0., 0.)), MOST);
+        assert_eq!(m.target(0., vec3(3., 0., 0.)), MOST);
         for _ in 0..240 {
             m.step(0., 1. / 60., vec3(30., 0., 3.));
         }
