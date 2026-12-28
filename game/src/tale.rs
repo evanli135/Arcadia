@@ -212,6 +212,7 @@ pub struct Line {
 pub enum Cue {
     Welcome,
     SeedsAgain,
+    Alms,
     Sown,
     Ripe,
     Reaped,
@@ -270,11 +271,12 @@ pub enum Cue {
     WonFallow,
 }
 
-pub const CUES: [Cue; 58] = {
+pub const CUES: [Cue; 59] = {
     use Cue::*;
     [
         Welcome,
         SeedsAgain,
+        Alms,
         Sown,
         Ripe,
         Reaped,
@@ -340,6 +342,10 @@ pub fn say(cue: Cue) -> Line {
         Welcome => (
             "Demeter",
             "You came. I walked this valley looking for my daughter and found fallow ground and hungry people. Take this seed. The plots south of the road are yours.",
+        ),
+        Alms => (
+            "Demeter",
+            "Nothing in your hands and nothing in the ground. It happens to every farmer once. Here is seed. Start small.",
         ),
         SeedsAgain => (
             "Demeter",
@@ -664,6 +670,17 @@ impl Tale {
             }
         }
     }
+    /// True with no seed, no harvest, nothing in the ground and no silver
+    /// for seed: nothing left to farm with.
+    pub fn destitute(&self) -> bool {
+        self.purse.seeds == 0
+            && self.purse.sheaves == 0
+            && self.purse.drachmae < SEED_COST
+            && !self
+                .plots
+                .iter()
+                .any(|p| matches!(p, Plot::Growing(_) | Plot::Ripe))
+    }
     fn wants_armor(&self) -> bool {
         !self.armor && self.purse.drachmae >= ARMOR_COST
     }
@@ -963,6 +980,15 @@ impl Tale {
     /// Does the deed. Returns what was said, if anything.
     pub fn act(&mut self, deed: Deed) -> Option<Cue> {
         self.offer(deed)?;
+        // With nothing to sow, sell or spend, Demeter gives seed again. She
+        // says so unless the story has something new to say.
+        let alms = deed == Deed::Greet(Who::Demeter)
+            && self.chapter != Chapter::Arrival
+            && self.destitute();
+        if alms {
+            self.purse.seeds += 2;
+            self.seed = Crop::Barley;
+        }
         let cue = match deed {
             Deed::Greet(Who::Demeter) => match self.chapter {
                 Chapter::Arrival => {
@@ -1129,7 +1155,17 @@ impl Tale {
                 }
             },
         };
-        Some(self.speak(cue))
+        let repeat = matches!(
+            cue,
+            Cue::SeedsAgain
+                | Cue::Sown
+                | Cue::Reaped
+                | Cue::KeepThemSafe
+                | Cue::TrialsAgain
+                | Cue::ErrandAgain
+                | Cue::Blessing
+        );
+        Some(self.speak(if alms && repeat { Cue::Alms } else { cue }))
     }
 }
 
@@ -1280,6 +1316,7 @@ mod tests {
             ..Tale::default()
         };
         // Demeter waits until the village has been defended once.
+        t.purse.seeds = 1;
         assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::KeepThemSafe));
         assert_eq!(t.act(Deed::Greet(Who::Daughter)), Some(Cue::VeiledSilent));
         t.drove(6);
@@ -1521,6 +1558,30 @@ mod tests {
                     > 10
             );
         }
+    }
+
+    #[test]
+    fn demeter_gives_seed_again_to_a_farmer_with_nothing() {
+        // Fallen on the road with the first harvest: it is gone.
+        let mut t = Tale {
+            chapter: Chapter::Carrying,
+            ..Tale::default()
+        };
+        t.purse.sheaves = 12;
+        t.fell();
+        assert!(t.destitute());
+        assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::Alms));
+        assert_eq!((t.purse.seeds, t.chapter), (2, Chapter::Carrying));
+        assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::Reaped));
+        // A second harvest still counts as the first sale.
+        t.act(Deed::Sow(0));
+        for _ in 0..GROWTH {
+            t.tick();
+        }
+        t.act(Deed::Reap(0));
+        assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::FirstSale));
+        // Silver for seed is not destitute, and neither is a crop in the ground.
+        assert!(!t.destitute());
     }
 
     #[test]

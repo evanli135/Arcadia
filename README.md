@@ -46,6 +46,8 @@ A monster that gets what it came for flattens one plot of ordinary crop on its w
 
 You have five hearts, shown under the purse. A monster's touch costs one, at most once a second, and the screen's edge flashes red. Left alone for six seconds you mend half a heart every two. At no hearts you fall: you wake in front of Demeter with full health and lose any barley you were carrying. Ploutos sells a bronze breastplate for 30 drachmae, once you have a sword, that halves each hurt. Drowning in the Ladon is separate and works as before.
 
+`./hill run --release -- --playtest` hands the controls to a bot that plays the whole story on the real maps, as fast as the machine allows, and prints what it did and whether it reached the ending. It exits with an error if it is still going after an hour of game time. Run it after changing the story, the maps or the monsters.
+
 Progress is written to `arcadia.save` in the folder the game is run from. Start over with `./hill run -- --new`.
  Arrow keys also look around. Use `./hill run --release` for smoother rendering. Run `./hill run -- --preview` to save the opening view to onkeion.png and exit.
 

@@ -52,10 +52,10 @@ impl Trial {
     pub fn foes(self) -> Option<(Kind, usize, u32)> {
         match self {
             Trial::Forge => None,
-            Trial::River => Some((Kind::Crab, 1, 3)),
-            Trial::Woods => Some((Kind::Wolf, 1, 5)),
-            Trial::Hills => Some((Kind::Boar, 1, 3)),
-            Trial::Fallow => Some((Kind::Bird, 3, 0)),
+            Trial::River => Some((Kind::Crab, 1, 8)),
+            Trial::Woods => Some((Kind::Wolf, 1, 9)),
+            Trial::Hills => Some((Kind::Boar, 1, 9)),
+            Trial::Fallow => Some((Kind::Bird, 3, 4)),
         }
     }
 }

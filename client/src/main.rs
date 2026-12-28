@@ -1,3 +1,4 @@
+mod bot;
 mod breeze;
 mod depth;
 mod geometry;
@@ -129,6 +130,12 @@ async fn main() {
     let mut captured = false;
     let preview = std::env::args().any(|a| a == "--preview");
     // The game opens on its title, over the place itself. `--new` skips it.
+    // `--playtest` hands the controls to a bot, which plays to the ending as
+    // fast as the machine allows and says how it went.
+    let mut bot = std::env::args()
+        .any(|a| a == "--playtest")
+        .then(bot::Bot::default);
+    let keeps = keeps && bot.is_none();
     let mut title = keeps;
     // `--measure` turns on the spot for a few seconds, prints frame times and
     // exits. `--draw-all` turns off culling, to compare.
@@ -208,11 +215,35 @@ async fn main() {
         }
         let alive = p.dead_ticks == 0 && !preview && !title;
         let deed = alive.then(|| play.offer(&p)).flatten();
-        if let Some((deed, _)) = deed.as_ref().filter(|_| is_key_pressed(KeyCode::E)) {
+        let cmd = match &mut bot {
+            Some(bot) if alive => bot.think(&play, &scene, &exits, &p),
+            _ => bot::Cmd::default(),
+        };
+        if let Some(bot) = &bot {
+            if play.tale.at_peace() {
+                println!(
+                    "PLAYTEST reached the ending in {:.0} s of play, falling {} times",
+                    bot.ticks as f32 / 60.,
+                    bot.falls
+                );
+                break;
+            }
+            if bot.ticks > 60 * 60 * 60 {
+                println!("PLAYTEST stuck in {}: {}", scene.name, play.tale.goal());
+                std::process::exit(1);
+            }
+        }
+        if let Some((deed, _)) = deed
+            .as_ref()
+            .filter(|_| is_key_pressed(KeyCode::E) || cmd.act)
+        {
             play.tale.act(*deed);
         }
         if alive && is_key_pressed(KeyCode::Space) {
             p.jump();
+        }
+        if let Some(facing) = cmd.strike {
+            play.strike(&p, facing);
         }
         if alive && is_key_pressed(KeyCode::F) {
             play.strike(&p, (yaw.sin(), -yaw.cos()));
@@ -221,7 +252,9 @@ async fn main() {
             .then(|| atlas::road_at(&exits, &p))
             .flatten()
             .filter(|r| !play.barred(&scene, r.0));
-        if let Some((side, to)) = road.filter(|_| is_key_pressed(KeyCode::E)) {
+        if let Some((side, to)) =
+            road.filter(|r| is_key_pressed(KeyCode::E) || cmd.travel == Some(r.0))
+        {
             // Building a place takes a few seconds, so say where we are going.
             clear_background(Color::from_hex(0x1e1230));
             let words = format!("On the road to {}", atlas::title(to));
@@ -267,12 +300,21 @@ async fn main() {
             + forward.cross(Vec3::Y) * axis(KeyCode::D, KeyCode::A))
         .normalize_or_zero();
         let mut fallen = false;
+        let mut dir = dir;
         let steps = if title {
             0
         } else {
             clock.advance_physics(dt as f64)
         };
-        for _ in 0..steps {
+        // The bot plays thirty ticks a frame and steers afresh on each.
+        let steps = if bot.is_some() { 30 } else { steps };
+        for step in 0..steps {
+            if let Some(bot) = bot.as_mut().filter(|_| step > 0) {
+                let cmd = bot.think(&play, &scene, &exits, &p);
+                dir = vec3(cmd.dir.0, 0., cmd.dir.1);
+            } else if bot.is_some() {
+                dir = vec3(cmd.dir.0, 0., cmd.dir.1);
+            }
             if scene.home {
                 river.step();
             }
@@ -293,7 +335,7 @@ async fn main() {
                 &scene.field,
                 dir.x,
                 dir.z,
-                is_key_down(KeyCode::LeftShift),
+                is_key_down(KeyCode::LeftShift) || bot.is_some(),
                 STEP,
             );
             if last.dead_ticks > 0 && p.dead_ticks == 0 {
@@ -302,6 +344,10 @@ async fn main() {
                 pitch = -0.045;
                 break;
             }
+        }
+        if let (true, Some(bot)) = (fallen, &mut bot) {
+            bot.falls += 1;
+            println!("[{:>5.0} s] fell in {}", bot.ticks as f32 / 60., scene.name);
         }
         if fallen {
             // Worn down by a monster: the player wakes at Demeter's temple.
@@ -330,6 +376,11 @@ async fn main() {
             last = p;
             (yaw, pitch) = (0., 0.);
             clock = Clock::default();
+            continue;
+        }
+        // The bot does not need the picture.
+        if bot.is_some() {
+            next_frame().await;
             continue;
         }
         let t = clock.fraction();

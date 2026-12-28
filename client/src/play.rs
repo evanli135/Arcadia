@@ -478,6 +478,27 @@ impl Play {
     }
 
     /// Draws the beast, which is not in the baked shadows, at full brightness.
+    /// Where the first thing is that the story would let `want` be done on.
+    pub fn spot(&self, want: fn(Deed) -> bool) -> Option<((f32, f32), f32)> {
+        self.props
+            .spots
+            .iter()
+            .find(|s| want(s.0) && self.tale.offer(s.0).is_some())
+            .map(|s| (s.1, s.2))
+    }
+
+    /// Where every monster about is standing.
+    pub fn foes(&self, scene: &Scene) -> Vec<(f32, f32)> {
+        let mut out = vec![];
+        if let (Some(b), true) = (self.raid.beast, scene.home) {
+            out.push((b.x, b.z));
+        }
+        if let Some((_, hunt)) = &self.hunt {
+            out.extend(hunt.foes.iter().filter(|f| !f.gone).map(|f| (f.x, f.z)));
+        }
+        out
+    }
+
     /// Draws what the player holds, low and to the right of the eye, and
     /// swings it for a moment after a strike.
     pub fn draw_hand(&self, eye: Vec3, yaw: f32, pitch: f32) {
