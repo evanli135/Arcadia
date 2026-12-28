@@ -6,14 +6,22 @@ mod json;
 mod look;
 mod onkeion;
 mod region;
+mod scene;
 mod wash;
 use hill_engine::{Clock, HZ};
-use hill_game::walk::{Walker, ground};
+use hill_game::walk::Walker;
 use macroquad::prelude::*;
+/// The name after `--region`, if the flag was given.
+fn region() -> Option<String> {
+    let mut args = std::env::args().skip_while(|a| a != "--region");
+    args.next().map(|_| args.next().unwrap_or_default())
+}
 fn config() -> macroquad::conf::Conf {
+    let place = region().and_then(|name| region::settings(&name).ok());
+    let place = place.map_or("Onkeion".into(), |s| s.title);
     macroquad::conf::Conf {
         miniquad_conf: Conf {
-            window_title: "Blue Hill • Onkeion".into(),
+            window_title: format!("Blue Hill • {place}"),
             window_width: 1280,
             window_height: 800,
             high_dpi: true,
@@ -28,14 +36,20 @@ fn config() -> macroquad::conf::Conf {
 #[macroquad::main(config)]
 async fn main() {
     let pantheon = std::env::args().any(|a| a == "--pantheon");
-    let scene = onkeion::build(pantheon);
+    let scene = match region() {
+        Some(name) => region::build(&name).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }),
+        None => onkeion::build(pantheon),
+    };
     let breeze = breeze::material(scene.shadows.clone(), &scene.look);
     let heavens = onkeion::heavens::material(&scene.look);
     let mut wash = wash::Wash::new();
-    let mut p = Walker::default();
+    let mut p = Walker::at(scene.field.spawn());
     let mut last = p;
     let mut clock = Clock::default();
-    let (mut yaw, mut pitch) = (-0.18f32, -0.09f32);
+    let (mut yaw, mut pitch) = scene.facing;
     let mut captured = false;
     let preview = std::env::args().any(|a| a == "--preview");
     let cottage = preview && std::env::args().any(|a| a == "--cottage");
@@ -91,7 +105,11 @@ async fn main() {
         } else {
             (x, z)
         };
-        let eye = vec3(x, ground(x, z) + 1.62 + 0.025 * (stride * 4.).sin(), z);
+        let eye = vec3(
+            x,
+            scene.field.ground(x, z) + 1.62 + 0.025 * (stride * 4.).sin(),
+            z,
+        );
         let view = forward * pitch.cos() + Vec3::Y * pitch.sin();
         wash.resize();
         let camera = |pos| Camera3D {
@@ -122,21 +140,24 @@ async fn main() {
         breeze.set_uniform("seconds", time);
         gl_use_material(&breeze);
         scene.mesh.draw();
+        scene.backdrop.draw();
         gl_use_default_material();
         scene.glow.draw();
-        onkeion::offering(time).draw();
-        breeze::pollen(time, eye, view).draw();
+        if scene.home {
+            onkeion::offering(time).draw();
+            breeze::pollen(time, eye, view).draw();
+        }
         set_default_camera();
         wash.present();
         if preview {
-            get_screen_data().export_png(if wheat {
-                "wheat.png"
+            get_screen_data().export_png(&if wheat {
+                "wheat.png".to_string()
             } else if skyline {
-                "sky.png"
+                "sky.png".to_string()
             } else if cottage {
-                "cottage.png"
+                "cottage.png".to_string()
             } else {
-                "onkeion.png"
+                format!("{}.png", scene.name)
             });
             break;
         }

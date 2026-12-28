@@ -1,8 +1,9 @@
 //! The eight regions beyond Onkeion. Each is a scene in art/regions with a
 //! settings file beside it, both written by art/blender/export_models.py.
-// Nothing loads a region yet. Remove this once the game does.
-#![allow(dead_code)]
+mod build;
+mod layout;
 use crate::json::Json;
+pub use build::build;
 use macroquad::prelude::*;
 use std::path::PathBuf;
 
@@ -17,6 +18,8 @@ pub const NAMES: [&str; 8] = [
     "thelpusa",
 ];
 
+// The light settings below are read once each region has its own look.
+#[allow(dead_code)]
 pub struct LampSetting {
     pub at: Vec3,
     pub color: Color,
@@ -25,6 +28,7 @@ pub struct LampSetting {
 }
 
 /// What a region's model leaves out: where to stand, and its light and air.
+#[allow(dead_code)]
 pub struct Settings {
     pub name: String,
     pub title: String,
@@ -143,6 +147,15 @@ pub fn folder() -> PathBuf {
     } else {
         PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../art/regions"))
     }
+}
+
+/// A region's settings and the parts of its model.
+pub fn read(name: &str) -> Result<(Settings, Vec<crate::glb::Part>), String> {
+    let settings = settings(name)?;
+    let path = folder().join(format!("{name}.glb"));
+    let file = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let parts = crate::glb::parts(&file).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok((settings, parts))
 }
 
 pub fn settings(name: &str) -> Result<Settings, String> {

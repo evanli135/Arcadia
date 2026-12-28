@@ -13,8 +13,6 @@ pub struct Triangle {
 }
 
 /// The triangles one node draws with one material.
-// Read once regions load. Remove this then.
-#[allow(dead_code)]
 pub struct Part {
     /// Scenes name each placed object after its model, such as `cypress`.
     pub node: String,
@@ -22,6 +20,8 @@ pub struct Part {
     pub material: String,
     /// Where the node's own origin ended up, which is a model's ground pivot.
     pub origin: Vec3,
+    /// How much larger than its model the node is drawn.
+    pub scale: f32,
     pub triangles: Vec<Triangle>,
 }
 
@@ -115,6 +115,7 @@ impl Reader<'_> {
                         node: name(node),
                         material: name(material),
                         origin: place.transform_point3(Vec3::ZERO),
+                        scale: place.transform_vector3(Vec3::Y).length(),
                         triangles,
                     });
                 }

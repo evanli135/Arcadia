@@ -12,6 +12,8 @@ Click the game window to capture the mouse. Walk with WASD, hold left Shift to r
 
 This is a bounded walking study. The terrain sets eye height and simple footprints block movement. Buildings, crops and the river are scenery. Animals, villagers and Demeter are models from [art](art/README.md) and stand still for now. Run `./hill run -- --pantheon` to meet the other gods and mythical creatures.
 
+Eight more regions from the art kit can be explored with `./hill run --release -- --region silverwood`. The names are silverwood, black_crag, ladon_waters, singing_hills, asphodel_vale, sunless_garden, red_fallow and thelpusa. They are read from `art/regions` when the game starts. Water is shallow enough to wade, cliffs stop you, and there is nothing to do there yet but look.
+
 The original orthographic turnip demo remains available through `./hill run --example farm`. In that example press E on a plot to plant or harvest after five seconds and E on the gold mat to sell.
 
 Run `./hill test --workspace` and `./hill clippy --workspace --all-targets -- -D warnings`.

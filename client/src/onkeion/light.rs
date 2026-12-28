@@ -100,7 +100,7 @@ pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
             // Distant scenery and moving grass should not cast static shadows.
             if t.iter().any(|v| v.uv.x != 0.)
                 || t.iter()
-                    .all(|v| v.position.x.abs().max(v.position.z.abs()) > 32.)
+                    .all(|v| v.position.x.abs().max(v.position.z.abs()) > look.shadow_reach)
             {
                 continue;
             }
@@ -132,7 +132,8 @@ pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
             }
         }
     }
-    for m in &mut scene.0 {
+    let tinted = look.warmth.is_some() || look.haze.most > 0.;
+    for m in scene.0.iter_mut().filter(|_| tinted) {
         for v in &mut m.vertices {
             let mut col = Color::from(v.color);
             if let Some(w) = look.warmth {

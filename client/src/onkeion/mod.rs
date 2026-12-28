@@ -4,6 +4,7 @@ mod residents;
 mod village;
 use crate::geometry::*;
 use crate::look::Look;
+use crate::scene::Scene;
 use hill_game::walk::{Field, ground, path};
 use macroquad::prelude::*;
 const X: Vec3 = Vec3::X;
@@ -152,16 +153,6 @@ fn meadow(m: &mut Batch) {
         }
     }
 }
-pub struct Scene {
-    pub field: Field,
-    /// Lit by the sun and shade material.
-    pub mesh: Batch,
-    /// Drawn at full brightness.
-    pub glow: Batch,
-    pub sky: Batch,
-    pub shadows: Texture2D,
-    pub look: Look,
-}
 /// Olympus on the northern horizon and a skein of birds.
 fn sky(look: &Look) -> Batch {
     let mut m = Batch::default();
@@ -191,10 +182,14 @@ pub fn build(pantheon: bool) -> Scene {
     Scene {
         field: f,
         mesh: m,
+        backdrop: Batch::default(),
         glow,
         sky: sky(&look),
         shadows,
         look,
+        facing: (-0.18, -0.09),
+        home: true,
+        name: "onkeion".into(),
     }
 }
 /// Buildings, trees, crops and vessels.

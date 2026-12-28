@@ -93,6 +93,8 @@ pub struct Look {
     pub fov: f32,
     /// Moving water shimmers between these two colors.
     pub water: [Vec3; 2],
+    /// Things farther than this from the middle of the map cast no shadow.
+    pub shadow_reach: f32,
 }
 
 impl Default for Look {
@@ -165,6 +167,7 @@ impl Default for Look {
             clear: 0xffc298,
             fov: 1.14,
             water: [vec3(0.22, 0.74, 0.76), vec3(1.0, 0.97, 0.71)],
+            shadow_reach: 32.,
         }
     }
 }

@@ -7,13 +7,18 @@ Use a fixed-step world with commands in and read-only snapshots out. MVC can org
 | File | Responsibility |
 |---|---|
 | engine/src/lib.rs | Accumulate time at 30 Hz and expose a fractional tick for interpolation |
-| game/src/walk.rs | Continuous terrain height, path, solid footprints and movement with acceleration and sliding |
+| game/src/walk.rs | Continuous terrain height, path, solid footprints and movement with acceleration and sliding. Regions bring their own height and blocked grids, bounds, slope limit and spawn point |
 | game/src/lib.rs | Legacy turnip rules for client/examples/farm.rs |
 | client/src/main.rs | Input, two movement substeps per tick, interpolated eye position, look controls, preview capture and frame submission |
 | client/src/wash.rs and wash.frag | Render at physical display resolution, supersample smaller windows and apply limited sharpening and paper texture before drawing UI |
 | client/src/look.rs | Sun, shade tones, lamps, haze, sky and lens for a place. The defaults are Onkeion |
 | client/src/geometry.rs | Reusable colored triangle batches and geometry helpers |
-| client/src/glb.rs | Read triangles and vertex colors from GLB models, without textures or animation |
+| client/src/glb.rs | Read triangles, vertex colors and node and material names from GLB models, without textures or animation |
+| client/src/json.rs | Small JSON reader shared by models and region settings |
+| client/src/scene.rs | What the main loop draws and walks in, for Onkeion or a region |
+| client/src/region/mod.rs | Read a region's settings from art/regions |
+| client/src/region/layout.rs | Sort a region's nodes into kinds and work out where a walker can go |
+| client/src/region/build.rs | Turn a region's model into batches, water, glow, sky and shadows |
 | client/src/onkeion/residents.rs | Place models from art/models, with shadows and footprints |
 | client/src/onkeion/mod.rs | Place landscape, river, vegetation and buildings with a repeatable seed |
 | client/src/onkeion/village.rs | Assemble houses, awnings, shrine and obstacle footprints |
