@@ -254,7 +254,7 @@ async fn main() {
             play.tick(&mut scene, &mut p);
             ticks += 1;
             // Write progress down every two seconds, if there is any.
-            if keeps && ticks % 120 == 0 {
+            if keeps && ticks.is_multiple_of(120) {
                 let now = play.tale.save();
                 if now != kept && std::fs::write(SAVE, &now).is_ok() {
                     kept = now;
