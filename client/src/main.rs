@@ -103,10 +103,12 @@ async fn main() {
     let keeps =
         !std::env::args().any(|a| ["--preview", "--measure", "--new"].contains(&a.as_str()));
     let mut kept = String::new();
+    let mut had_save = false;
     if keeps {
         let read = std::fs::read_to_string(SAVE).ok();
         if let Some(tale) = read.as_deref().and_then(hill_game::tale::Tale::load) {
             play.tale = tale;
+            had_save = true;
             play.known_over = play.tale.at_peace();
             kept = play.tale.save();
         }
@@ -126,6 +128,8 @@ async fn main() {
     let (mut yaw, mut pitch) = scene.facing;
     let mut captured = false;
     let preview = std::env::args().any(|a| a == "--preview");
+    // The game opens on its title, over the place itself. `--new` skips it.
+    let mut title = keeps;
     // `--measure` turns on the spot for a few seconds, prints frame times and
     // exits. `--draw-all` turns off culling, to compare.
     let measure = std::env::args().any(|a| a == "--measure");
@@ -188,7 +192,21 @@ async fn main() {
         let axis = |a, b| i32::from(is_key_down(a)) as f32 - i32::from(is_key_down(b)) as f32;
         // E does whatever the story offers here. Failing that, at the edge
         // of a place, it takes the road to the next.
-        let alive = p.dead_ticks == 0 && !preview;
+        if title {
+            yaw += get_frame_time() * 0.04;
+            if is_key_pressed(KeyCode::N) && had_save {
+                play.tale = hill_game::tale::Tale::default();
+                play.known_over = false;
+                play.enter(&mut scene);
+                had_save = false;
+            }
+            if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::KpEnter) {
+                title = false;
+                (yaw, pitch) = scene.facing;
+                clock = Clock::default();
+            }
+        }
+        let alive = p.dead_ticks == 0 && !preview && !title;
         let deed = alive.then(|| play.offer(&p)).flatten();
         if let Some((deed, _)) = deed.as_ref().filter(|_| is_key_pressed(KeyCode::E)) {
             play.tale.act(*deed);
@@ -249,7 +267,12 @@ async fn main() {
             + forward.cross(Vec3::Y) * axis(KeyCode::D, KeyCode::A))
         .normalize_or_zero();
         let mut fallen = false;
-        for _ in 0..clock.advance_physics(dt as f64) {
+        let steps = if title {
+            0
+        } else {
+            clock.advance_physics(dt as f64)
+        };
+        for _ in 0..steps {
             if scene.home {
                 river.step();
             }
@@ -402,7 +425,7 @@ async fn main() {
             onkeion::offering(time).draw();
             breeze::pollen(time, eye, view).draw();
         }
-        if !preview {
+        if !preview && !title {
             play.draw_hand(eye, yaw, pitch);
         }
         set_default_camera();
@@ -427,6 +450,11 @@ async fn main() {
                 format!("{}.png", scene.name)
             });
             break;
+        }
+        if title {
+            play::title_card(had_save, play.tale.at_peace());
+            next_frame().await;
+            continue;
         }
         if !preview {
             play.overlay();

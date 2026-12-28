@@ -230,6 +230,7 @@ pub enum Cue {
     Taken,
     Driven,
     Fed,
+    Trampled,
     SwordBought,
     ArmorBought,
     Fell,
@@ -269,7 +270,7 @@ pub enum Cue {
     WonFallow,
 }
 
-pub const CUES: [Cue; 57] = {
+pub const CUES: [Cue; 58] = {
     use Cue::*;
     [
         Welcome,
@@ -292,6 +293,7 @@ pub const CUES: [Cue; 57] = {
         Taken,
         Driven,
         Fed,
+        Trampled,
         SwordBought,
         ArmorBought,
         Fell,
@@ -400,6 +402,10 @@ pub fn say(cue: Cue) -> Line {
             "It turns and runs. The village scrapes together a few drachmae for you.",
         ),
         Fed => ("", "It has what it came for, and goes."),
+        Trampled => (
+            "",
+            "It has what it came for, and goes out through your field. A plot is trampled flat.",
+        ),
         ArmorBought => (
             "Ploutos",
             "A breastplate, hammered to fit. It will not stop a boar. It will make the boar work for it.",
@@ -639,6 +645,24 @@ impl Tale {
     /// True once the story has ended. No more monsters come.
     pub fn at_peace(&self) -> bool {
         self.chapter == Chapter::Peace
+    }
+    /// A monster got what it came for. Once the first harvest is in, it also
+    /// flattens one plot of ordinary crop on its way out.
+    pub fn raided(&mut self) {
+        let settled = CHAPTERS.iter().position(|c| *c == self.chapter) >= Some(6);
+        let hit = self
+            .plots
+            .iter()
+            .position(|p| matches!(p, Plot::Growing(_) | Plot::Ripe));
+        match hit.filter(|_| settled) {
+            Some(i) => {
+                self.plots[i] = Plot::Bare;
+                self.speak(Cue::Trampled);
+            }
+            None => {
+                self.speak(Cue::Fed);
+            }
+        }
     }
     fn wants_armor(&self) -> bool {
         !self.armor && self.purse.drachmae >= ARMOR_COST
@@ -1392,6 +1416,111 @@ mod tests {
         let saved = Tale::default().save();
         let older = &saved[..saved.find("crops").unwrap()];
         assert_eq!(Tale::load(older).unwrap().seed, Crop::Barley);
+    }
+
+    #[test]
+    fn a_fed_monster_tramples_a_plot_but_never_the_first_harvest_or_the_undying_wheat() {
+        let mut t = Tale {
+            chapter: Chapter::Waiting,
+            ..Tale::default()
+        };
+        t.plots = [Plot::Growing(5); PLOTS];
+        t.raided();
+        assert_eq!(t.plots, [Plot::Growing(5); PLOTS]);
+        assert_eq!(t.line().map(|l| l.words), Some(say(Cue::Fed).words));
+        t.chapter = Chapter::Tending;
+        t.plots = [
+            Plot::Bare,
+            Plot::Golden(9),
+            Plot::Ripe,
+            Plot::Bare,
+            Plot::Bare,
+            Plot::Bare,
+        ];
+        t.raided();
+        assert_eq!(t.plots[1..3], [Plot::Golden(9), Plot::Bare]);
+        t.raided();
+        assert_eq!(t.plots[1], Plot::Golden(9));
+    }
+
+    /// Plays the whole story through the rules alone, from the first word
+    /// to the last, the way a player would have to.
+    #[test]
+    fn the_whole_story_can_be_played_from_the_first_word_to_the_last() {
+        let mut t = Tale::default();
+        let mut seen = vec![t.chapter];
+        let mut note = |t: &Tale| {
+            if seen.last() != Some(&t.chapter) {
+                seen.push(t.chapter);
+            }
+        };
+        t.act(Deed::Greet(Who::Demeter));
+        note(&t);
+        for i in 0..PLOTS {
+            t.act(Deed::Sow(i));
+        }
+        note(&t);
+        for _ in 0..GROWTH {
+            t.tick();
+        }
+        note(&t);
+        for i in 0..PLOTS {
+            t.act(Deed::Reap(i));
+        }
+        note(&t);
+        t.arrive("asphodel_vale");
+        t.arrive("thelpusa");
+        t.act(Deed::Greet(Who::Ploutos));
+        note(&t);
+        t.act(Deed::Greet(Who::Demeter));
+        note(&t);
+        t.drove(6);
+        t.act(Deed::Greet(Who::Demeter));
+        note(&t);
+        for who in [
+            Who::Poseidon,
+            Who::Artemis,
+            Who::Pan,
+            Who::Ares,
+            Who::Hephaestus,
+        ] {
+            t.act(Deed::Greet(who));
+        }
+        for trial in [Trial::River, Trial::Woods, Trial::Hills, Trial::Fallow] {
+            t.won(trial);
+        }
+        for i in 0..ORE as usize {
+            t.act(Deed::Mine(i));
+        }
+        t.act(Deed::Greet(Who::Hephaestus));
+        t.act(Deed::Greet(Who::Demeter));
+        note(&t);
+        t.act(Deed::Greet(Who::Daughter));
+        note(&t);
+        t.act(Deed::Sow(0));
+        note(&t);
+        for _ in 0..GOLDEN_GROWTH {
+            t.tick();
+        }
+        note(&t);
+        t.act(Deed::Reap(0));
+        note(&t);
+        t.act(Deed::Greet(Who::Demeter));
+        note(&t);
+        assert_eq!(seen, CHAPTERS);
+        assert!(t.at_peace() && t.forged && t.purse.drachmae > 50);
+        // Every chapter along the way names something to do.
+        for chapter in CHAPTERS {
+            assert!(
+                Tale {
+                    chapter,
+                    ..Tale::default()
+                }
+                .goal()
+                .len()
+                    > 10
+            );
+        }
     }
 
     #[test]

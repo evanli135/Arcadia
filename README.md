@@ -40,6 +40,10 @@ He sells the best kind you can pay for, and changes any seed you are carrying fo
 
 What you fight with shows in your hand: a sickle, then the bronze sword, then the forged one. A swing takes a little under half a second, and pressing F faster does not hit faster.
 
+The game opens on a title over Onkeion. Enter begins, or continues a saved story. N starts a new one, which writes over the old. `--new` skips the title and the save.
+
+A monster that gets what it came for flattens one plot of ordinary crop on its way out, once your first harvest is in. It never touches the undying wheat.
+
 You have five hearts, shown under the purse. A monster's touch costs one, at most once a second, and the screen's edge flashes red. Left alone for six seconds you mend half a heart every two. At no hearts you fall: you wake in front of Demeter with full health and lose any barley you were carrying. Ploutos sells a bronze breastplate for 30 drachmae, once you have a sword, that halves each hurt. Drowning in the Ladon is separate and works as before.
 
 Progress is written to `arcadia.save` in the folder the game is run from. Start over with `./hill run -- --new`.

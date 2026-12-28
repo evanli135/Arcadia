@@ -141,6 +141,50 @@ fn lodes(field: &Field, smith: Option<(f32, f32)>) -> Vec<(f32, f32)> {
         .collect()
 }
 
+/// The opening card, drawn over the place the game starts in.
+pub fn title_card(saved: bool, told: bool) {
+    let (w, h) = (screen_width(), screen_height());
+    draw_rectangle(0., 0., w, h, Color::new(0.08, 0.06, 0.1, 0.45));
+    let center = |words: &str, y: f32, size: u16, color: Color| {
+        let wide = measure_text(words, None, size, 1.).width;
+        draw_text(words, (w - wide) * 0.5, y, size as f32, color);
+    };
+    draw_rectangle(
+        w * 0.5 - 330.,
+        h * 0.26,
+        660.,
+        290.,
+        Color::new(0.08, 0.06, 0.1, 0.88),
+    );
+    center("ARCADIA", h * 0.26 + 92., 96, Color::from_hex(0xffc83d));
+    center(
+        "A farm at Onkeion, under Demeter",
+        h * 0.26 + 132.,
+        22,
+        WHITE,
+    );
+    let begin = match (saved, told) {
+        (true, true) => "Enter   Return to your farm",
+        (true, false) => "Enter   Continue your story",
+        _ => "Enter   Begin",
+    };
+    center(begin, h * 0.26 + 196., 26, WHITE);
+    if saved {
+        center(
+            "N   Start a new story. The old one is written over",
+            h * 0.26 + 232.,
+            20,
+            Color::from_hex(0xffe9a8),
+        );
+    }
+    center(
+        "WASD walk    Mouse look    E act    F strike    Space jump",
+        h * 0.26 + 268.,
+        17,
+        Color::from_hex(0xc8c0d8),
+    );
+}
+
 impl Play {
     /// Call on entering a place: builds what the story adds there.
     pub fn enter(&mut self, scene: &mut Scene) {
@@ -400,7 +444,7 @@ impl Play {
                     Kind::Crab | Kind::Bird => Cue::Crab,
                 }),
                 Some(Event::Took(_)) => self.tale.tell(Cue::Taken),
-                Some(Event::Fed) => self.tale.tell(Cue::Fed),
+                Some(Event::Fed) => self.tale.raided(),
                 Some(Event::Battering) => self.tale.tell(Cue::Battering),
                 Some(Event::Broke) => self.tale.gate_broke(),
                 _ => {}
