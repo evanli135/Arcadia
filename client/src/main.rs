@@ -388,6 +388,7 @@ async fn main() {
             region::air::halos(&scene.look.lamps, eye, view).draw();
             region::air::drift(&scene.motes, time, eye, view).draw();
             gl_use_default_material();
+            play.draw_beast(&scene);
         } else {
             scene.glow.draw();
             for mover in &scene.movers {
@@ -400,6 +401,9 @@ async fn main() {
             rapids.draw(&river);
             onkeion::offering(time).draw();
             breeze::pollen(time, eye, view).draw();
+        }
+        if !preview {
+            play.draw_hand(eye, yaw, pitch);
         }
         set_default_camera();
         wash.present();

@@ -38,6 +38,8 @@ Ploutos stocks better seed as the gods come round to you. Each kind takes longer
 
 He sells the best kind you can pay for, and changes any seed you are carrying for it.
 
+What you fight with shows in your hand: a sickle, then the bronze sword, then the forged one. A swing takes a little under half a second, and pressing F faster does not hit faster.
+
 You have five hearts, shown under the purse. A monster's touch costs one, at most once a second, and the screen's edge flashes red. Left alone for six seconds you mend half a heart every two. At no hearts you fall: you wake in front of Demeter with full health and lose any barley you were carrying. Ploutos sells a bronze breastplate for 30 drachmae, once you have a sword, that halves each hurt. Drowning in the Ladon is separate and works as before.
 
 Progress is written to `arcadia.save` in the folder the game is run from. Start over with `./hill run -- --new`.

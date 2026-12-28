@@ -23,6 +23,8 @@ pub const PLOT_AT: [(f32, f32); PLOTS] = [
 ];
 const DEMETER: (f32, f32) = (0.9, -11.3);
 /// How near the player must stand to a plot or a person.
+/// Ticks one swing takes: a little under half a second.
+const SWING: u32 = 26;
 const PLOT_REACH: f32 = 1.7;
 const TALK_REACH: f32 = 3.2;
 
@@ -49,6 +51,8 @@ struct Props {
     movers: Vec<usize>,
     /// The wolf, the boar and the crab, each standing at the origin.
     beasts: Vec<(Batch, Batch)>,
+    /// What the player holds: sickle, bronze sword, forged sword.
+    hands: Vec<(Batch, Batch)>,
     /// The lumps of ore at the Black Crag, one batch each.
     ore: Vec<Batch>,
 }
@@ -65,6 +69,8 @@ pub struct Play {
     /// Set when a saved story had already ended, so the words are not repeated.
     pub known_over: bool,
     pub health: Health,
+    /// Ticks since the last swing.
+    swing: u32,
 }
 
 /// Adds a model standing at `foot`, lit as the scene is.
@@ -148,6 +154,18 @@ impl Play {
             model!("mythical_creatures/stymphalian_bird"),
         ];
         props.beasts = models
+            .map(|file| {
+                let (mut lit, mut glow) = (Batch::default(), Batch::default());
+                stand(&mut lit, &mut glow, file, Vec3::ZERO, 0., scene);
+                (lit, glow)
+            })
+            .into();
+        let held = [
+            model!("tools/sickle"),
+            model!("equipment/sword_xiphos"),
+            model!("equipment/sword_of_the_sun"),
+        ];
+        props.hands = held
             .map(|file| {
                 let (mut lit, mut glow) = (Batch::default(), Batch::default());
                 stand(&mut lit, &mut glow, file, Vec3::ZERO, 0., scene);
@@ -354,6 +372,7 @@ impl Play {
 
     fn step(&mut self, scene: &mut Scene, p: &mut Walker) {
         self.tale.tick();
+        self.swing = self.swing.saturating_add(1);
         if let Some(ticks) = &mut self.ended {
             *ticks += 1;
         }
@@ -399,6 +418,11 @@ impl Play {
 
     /// The player swings at whatever is in front of them.
     pub fn strike(&mut self, p: &Walker, facing: (f32, f32)) {
+        // A swing takes a moment. Mashing the key does not hit faster.
+        if self.swing < SWING {
+            return;
+        }
+        self.swing = 0;
         if let Some((trial, hunt)) = &mut self.hunt
             && hunt.strike(p, facing, self.tale.blows())
         {
@@ -410,6 +434,41 @@ impl Play {
     }
 
     /// Draws the beast, which is not in the baked shadows, at full brightness.
+    /// Draws what the player holds, low and to the right of the eye, and
+    /// swings it for a moment after a strike.
+    pub fn draw_hand(&self, eye: Vec3, yaw: f32, pitch: f32) {
+        let which = if self.tale.forged {
+            2
+        } else if self.tale.purse.sword {
+            1
+        } else {
+            0
+        };
+        let Some((lit, glow)) = self.props.hands.get(which) else {
+            return;
+        };
+        // Out and down fast, back slowly.
+        let t = (self.swing as f32 / SWING as f32).min(1.);
+        let arc = if t < 0.3 {
+            t / 0.3
+        } else {
+            1. - (t - 0.3) / 0.7
+        };
+        let gl = unsafe { get_internal_gl().quad_gl };
+        gl.push_model_matrix(
+            Mat4::from_translation(eye)
+                * Mat4::from_rotation_y(-yaw)
+                * Mat4::from_rotation_x(pitch)
+                * Mat4::from_translation(vec3(0.3 - 0.22 * arc, -0.42, -0.62 - 0.1 * arc))
+                * Mat4::from_rotation_x(-0.25 - 1.15 * arc)
+                * Mat4::from_rotation_z(0.18 + 0.5 * arc)
+                * Mat4::from_scale(Vec3::splat(0.55)),
+        );
+        lit.draw();
+        glow.draw();
+        gl.pop_model_matrix();
+    }
+
     /// Draws whatever monsters are about: the raider at home, a trial's foes
     /// elsewhere.
     pub fn draw_beast(&self, scene: &Scene) {
