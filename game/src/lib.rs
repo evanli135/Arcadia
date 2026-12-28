@@ -74,6 +74,7 @@ fn harvest_and_sell_once() {
 }
 pub mod atlas;
 pub mod ladon;
+pub mod tale;
 pub mod walk;
 
 pub mod homestead;

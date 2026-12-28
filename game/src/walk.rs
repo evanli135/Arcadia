@@ -197,9 +197,16 @@ pub struct Walker {
     pub z: f32,
     pub distance: f32,
     pub dead_ticks: u16,
+    /// Height above the ground while jumping, in meters.
+    pub lift: f32,
     vx: f32,
     vz: f32,
+    /// Upward speed in meters a second.
+    vy: f32,
 }
+/// Rises about 0.9 m and lands 0.6 s later.
+const JUMP: f32 = 6.;
+const GRAVITY: f32 = 20.;
 impl Default for Walker {
     fn default() -> Self {
         Self {
@@ -207,8 +214,10 @@ impl Default for Walker {
             z: 10.,
             distance: 0.,
             dead_ticks: 0,
+            lift: 0.,
             vx: 0.,
             vz: 0.,
+            vy: 0.,
         }
     }
 }
@@ -221,6 +230,12 @@ impl Walker {
             ..Self::default()
         }
     }
+    /// Leaves the ground, if standing on it.
+    pub fn jump(&mut self) {
+        if self.lift == 0. && self.dead_ticks == 0 {
+            self.vy = JUMP;
+        }
+    }
     pub fn step(&mut self, field: &Field, dx: f32, dz: f32, run: bool, dt: f32) {
         if self.dead_ticks > 0 {
             self.dead_ticks -= 1;
@@ -228,6 +243,14 @@ impl Walker {
                 *self = Self::default();
             }
             return;
+        }
+        // A jump rises and falls on its own. It does not carry over obstacles.
+        if self.lift > 0. || self.vy > 0. {
+            self.vy -= GRAVITY * dt;
+            self.lift = (self.lift + self.vy * dt).max(0.);
+            if self.lift == 0. {
+                self.vy = 0.;
+            }
         }
         let speed = if run { 5.6 } else { 3.35 };
         let k = 1. - (-14. * dt).exp();
@@ -367,4 +390,26 @@ fn dock_supports_walker_until_the_edge() {
         }
         assert!(walker.dead_ticks > 0);
     }
+}
+
+#[test]
+fn a_jump_rises_under_a_meter_and_lands() {
+    let field = Field::default();
+    let mut p = Walker::default();
+    p.jump();
+    let (mut top, mut ticks) = (0f32, 0);
+    loop {
+        p.step(&field, 0., 0., false, 1. / 60.);
+        top = top.max(p.lift);
+        ticks += 1;
+        if p.lift == 0. {
+            break;
+        }
+        // A second jump in the air does nothing.
+        p.jump();
+    }
+    assert!((0.8..1.0).contains(&top), "rose {top} m");
+    assert!((33..40).contains(&ticks), "{ticks} ticks in the air");
+    p.step(&field, 0., 0., false, 1. / 60.);
+    assert_eq!(p.lift, 0.);
 }
