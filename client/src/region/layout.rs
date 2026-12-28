@@ -274,6 +274,30 @@ mod tests {
     }
 
     #[test]
+    fn every_road_leaves_from_a_spot_a_walker_can_reach() {
+        use hill_game::atlas;
+        for name in NAMES {
+            let (settings, parts) = read(name).unwrap();
+            let f = field(&settings, &parts);
+            let (sx, sz) = f.spawn();
+            let roads = atlas::roads(name);
+            assert!(!roads.is_empty(), "{name} has no road");
+            for (side, to) in roads {
+                let (x, z) = atlas::exit(&f, side);
+                assert!(f.clear(x, z), "{name} {side:?}");
+                // The road leaves from well toward its own side of the place.
+                let (dx, dz) = side.step();
+                let gone = (x - sx) * dx + (z - sz) * dz;
+                println!("{name} {side:?} to {to}: {x:.1}, {z:.1}, {gone:.0} m out");
+                // Each art camera stands at its region's south edge, so only the
+                // other roads need to lead away from it.
+                let least = if side == atlas::Side::South { 0. } else { 6. };
+                assert!(gone >= least, "{name} {side:?} is only {gone} m out");
+            }
+        }
+    }
+
+    #[test]
     fn sorts_nodes_into_kinds() {
         let (_, parts) = read("sunless_garden").unwrap();
         let kinds = |node: &str| {

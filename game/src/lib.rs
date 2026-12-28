@@ -72,6 +72,7 @@ fn harvest_and_sell_once() {
     farm.interact(MARKET);
     assert_eq!((farm.coins, farm.turnips), (5, 0));
 }
+pub mod atlas;
 pub mod ladon;
 pub mod walk;
 

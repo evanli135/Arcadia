@@ -10,6 +10,7 @@ mod river;
 mod scene;
 mod wash;
 use hill_engine::Clock;
+use hill_game::atlas;
 use hill_game::ladon::STEP;
 use hill_game::walk::Walker;
 use macroquad::prelude::*;
@@ -35,20 +36,63 @@ fn config() -> macroquad::conf::Conf {
         ..Default::default()
     }
 }
+/// A place and what is needed to draw it.
+struct Stage {
+    scene: scene::Scene,
+    breeze: Material,
+    heavens: Material,
+    /// Regions fog their lights and add halos. Onkeion draws as it always has.
+    air: Option<(Material, Material)>,
+    /// The roads out: the side each leaves by, where it leads and where it starts.
+    exits: Vec<(atlas::Side, &'static str, (f32, f32))>,
+}
+impl Stage {
+    /// Builds a region by name, or Onkeion for `None`.
+    fn load(region: Option<&str>, pantheon: bool) -> Self {
+        let mut scene = match region {
+            Some(name) => region::build(name).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }),
+            None => onkeion::build(pantheon),
+        };
+        let exits: Vec<_> = atlas::roads(&scene.name)
+            .into_iter()
+            .map(|(side, to)| (side, to, atlas::exit(&scene.field, side)))
+            .collect();
+        for &(_, _, (x, z)) in &exits {
+            waystone(&mut scene.glow, vec3(x, scene.field.ground(x, z), z));
+        }
+        Self {
+            breeze: breeze::material(scene.shadows.clone(), &scene.look),
+            heavens: onkeion::heavens::material(&scene.look),
+            air: (!scene.home)
+                .then(|| (breeze::glow_material(&scene.look), breeze::shine_material())),
+            scene,
+            exits,
+        }
+    }
+}
+
+/// A herm marks where a road leaves: a square pillar with a gilded head, as
+/// stood at crossroads and boundaries all over Arcadia, where Hermes was born.
+fn waystone(batch: &mut geometry::Batch, foot: Vec3) {
+    batch.block(foot + vec3(0., 0.1, 0.), vec3(0.5, 0.2, 0.5), 0x8a86b8);
+    batch.block(foot + vec3(0., 0.85, 0.), vec3(0.3, 1.3, 0.3), 0xd8d0e8);
+    batch.block(foot + vec3(0., 1.66, 0.), vec3(0.26, 0.32, 0.26), 0xffc83d);
+    batch.block(foot + vec3(0., 1.87, 0.), vec3(0.34, 0.1, 0.34), 0xfff2a0);
+}
+
 #[macroquad::main(config)]
 async fn main() {
     let pantheon = std::env::args().any(|a| a == "--pantheon");
-    let mut scene = match region() {
-        Some(name) => region::build(&name).unwrap_or_else(|e| {
-            eprintln!("{e}");
-            std::process::exit(2);
-        }),
-        None => onkeion::build(pantheon),
-    };
-    let breeze = breeze::material(scene.shadows.clone(), &scene.look);
-    let heavens = onkeion::heavens::material(&scene.look);
-    // Regions fog their lights and add halos. Onkeion draws as it always has.
-    let air = (!scene.home).then(|| (breeze::glow_material(&scene.look), breeze::shine_material()));
+    let Stage {
+        mut scene,
+        mut breeze,
+        mut heavens,
+        mut air,
+        mut exits,
+    } = Stage::load(region().as_deref(), pantheon);
     let mut wash = wash::Wash::new();
     let mut river = hill_game::ladon::River::default();
     let mut rapids = river::Rapids::new();
@@ -122,6 +166,47 @@ async fn main() {
             pitch += d.y * screen_height() * 0.0012;
         }
         let axis = |a, b| i32::from(is_key_down(a)) as f32 - i32::from(is_key_down(b)) as f32;
+        // At the edge of a place, E takes the road to the next.
+        let road = (p.dead_ticks == 0)
+            .then(|| atlas::road_at(&exits, &p))
+            .flatten();
+        if let Some((side, to)) = road.filter(|_| is_key_pressed(KeyCode::E) && !preview) {
+            // Building a place takes a few seconds, so say where we are going.
+            clear_background(Color::from_hex(0x1e1230));
+            let words = format!("On the road to {}", atlas::title(to));
+            let wide = measure_text(&words, None, 34, 1.).width;
+            draw_text(
+                &words,
+                (screen_width() - wide) * 0.5,
+                screen_height() * 0.5,
+                34.,
+                WHITE,
+            );
+            next_frame().await;
+            Stage {
+                scene,
+                breeze,
+                heavens,
+                air,
+                exits,
+            } = Stage::load((to != atlas::HOME).then_some(to), pantheon);
+            // Arrive by the road that leads back, facing into the place.
+            let back = side.opposite();
+            let arrive = exits.iter().find(|e| e.0 == back).map(|e| e.2);
+            p = Walker::at(arrive.unwrap_or(scene.field.spawn()));
+            last = p;
+            (yaw, pitch) = (
+                match side {
+                    atlas::Side::North => 0.,
+                    atlas::Side::East => std::f32::consts::FRAC_PI_2,
+                    atlas::Side::South => std::f32::consts::PI,
+                    atlas::Side::West => -std::f32::consts::FRAC_PI_2,
+                },
+                0.,
+            );
+            clock = Clock::default();
+            continue;
+        }
         let dt = get_frame_time().min(0.05);
         yaw += axis(KeyCode::Right, KeyCode::Left) * dt * 1.8;
         pitch = (pitch + axis(KeyCode::Up, KeyCode::Down) * dt * 1.5).clamp(-1.48, 1.48);
@@ -254,6 +339,19 @@ async fn main() {
                 format!("{}.png", scene.name)
             });
             break;
+        }
+        if let Some((side, to)) = road.filter(|_| !preview) {
+            let words = format!("E   Take the road {} to {}", side.name(), atlas::title(to));
+            let wide = measure_text(&words, None, 22, 1.).width;
+            let (x, y) = ((screen_width() - wide) * 0.5, screen_height() * 0.72);
+            draw_rectangle(
+                x - 14.,
+                y - 25.,
+                wide + 28.,
+                37.,
+                Color::new(0.1, 0.08, 0.12, 0.72),
+            );
+            draw_text(&words, x, y, 22., WHITE);
         }
         if !captured && p.dead_ticks == 0 {
             draw_rectangle(

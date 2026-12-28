@@ -8,6 +8,7 @@ Use a fixed-step world with commands in and read-only snapshots out. MVC can org
 |---|---|
 | engine/src/lib.rs | Accumulate time at 60 Hz for physics and 30 Hz for the legacy demo and expose a fractional tick for interpolation |
 | game/src/walk.rs | Continuous terrain height, path, solid footprints and movement with acceleration and sliding. Regions bring their own height and blocked grids, bounds, slope limit and spawn point |
+| game/src/atlas.rs | Which places border which, and the reachable spot where each road leaves a place |
 | game/src/ladon.rs | Channel limits, shared wave height, flow and rigid crate dynamics |
 | client/src/river.rs and river.frag | Water grid, foam, cargo meshes and warning and death overlays |
 | game/src/lib.rs | Legacy turnip rules for client/examples/farm.rs |
