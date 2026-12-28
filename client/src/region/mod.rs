@@ -2,7 +2,7 @@
 //! settings file beside it, both written by art/blender/export_models.py.
 pub mod air;
 mod build;
-mod layout;
+pub mod layout;
 use crate::json::Json;
 pub use build::build;
 use macroquad::prelude::*;

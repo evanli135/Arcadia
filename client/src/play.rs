@@ -509,6 +509,84 @@ mod tests {
         }
     }
 
+    /// Walks step by step, as a player would have to.
+    fn walk(field: &Field, mut at: (f32, f32), to: (f32, f32), near: f32) -> Result<u32, String> {
+        let mut steps = 0;
+        while (at.0 - to.0).hypot(at.1 - to.1) > near {
+            at = atlas::toward(field, at, to, near)
+                .ok_or(format!("no way from {at:?} to {to:?}"))?;
+            steps += 1;
+            if steps > 600 {
+                return Err(format!("still walking to {to:?} after 300 m"));
+            }
+        }
+        Ok(steps)
+    }
+
+    #[test]
+    fn everyone_the_story_needs_can_be_walked_to() {
+        use crate::region::{NAMES, layout, read};
+        // At home: Demeter, every plot and the gate post, from the spawn and
+        // from each road in.
+        let home = crate::onkeion::field_for_tests();
+        let (gx, gz) = atlas::exit(&home, Side::East);
+        let post = open_near(&home, (gx - 4.2, gz + 1.6));
+        let mut starts = vec![home.spawn()];
+        starts.extend(
+            atlas::roads(atlas::HOME)
+                .iter()
+                .map(|r| atlas::exit(&home, r.0)),
+        );
+        for from in starts {
+            walk(&home, from, DEMETER, TALK_REACH).unwrap();
+            walk(&home, from, post, 1.5).unwrap();
+            for plot in PLOT_AT {
+                walk(&home, from, plot, PLOT_REACH).unwrap();
+            }
+        }
+        // The post must not sit where the road's own prompt would hide it.
+        assert!((post.0 - gx).hypot(post.1 - gz) > atlas::NEAR + 1.5);
+        // Away: every god the art placed, and Ploutos, from each road in.
+        let mut met = vec![];
+        for name in NAMES {
+            let (settings, parts) = read(name).unwrap();
+            let field = layout::field(&settings, &parts);
+            let spawn = field.spawn();
+            let mut people: Vec<(Who, (f32, f32), f32)> = parts
+                .iter()
+                .filter_map(|p| {
+                    Some((Who::of(&p.node)?, (p.origin.x, p.origin.z), TALK_REACH + 1.))
+                })
+                .collect();
+            people.dedup();
+            if name == "thelpusa" {
+                let at = open_near(&field, (spawn.0 + 2.5, spawn.1 - 7.));
+                people.push((Who::Ploutos, at, TALK_REACH));
+            }
+            for (who, at, reach) in people {
+                for (side, _) in atlas::roads(name) {
+                    let from = atlas::exit(&field, side);
+                    walk(&field, from, at, reach).unwrap_or_else(|e| {
+                        panic!("{who:?} in {name} from the {side:?} road: {e}")
+                    });
+                }
+                met.push(who);
+            }
+        }
+        for who in [
+            Who::Ploutos,
+            Who::Daughter,
+            Who::Persephone,
+            Who::Poseidon,
+            Who::Artemis,
+            Who::Pan,
+            Who::Hephaestus,
+            Who::Ares,
+        ] {
+            assert!(met.contains(&who), "{who:?} is nowhere to be found");
+        }
+    }
+
     #[test]
     fn only_what_the_story_allows_is_offered() {
         let mut play = Play::default();
