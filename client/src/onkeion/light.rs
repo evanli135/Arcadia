@@ -85,7 +85,20 @@ pub fn sun_disk(m: &mut Batch, look: &Look) {
     }
 }
 pub const MAP_SIZE: usize = 2048;
-pub const MAP_WIDTH: f32 = 88.;
+/// Whether something at `p` in Onkeion is near enough to cast a shadow.
+pub fn casts(p: Vec3) -> bool {
+    p.x.abs() <= 32. && (-55. ..=32.).contains(&p.z) && p.z > hill_game::walk::crag_foot(p.x) + 0.1
+}
+/// The most haze a point in Onkeion takes. The crag and far bank stay clear.
+pub fn haze(p: Vec3) -> f32 {
+    if p.z < -32. && p.x.abs() < 55. {
+        0.11
+    } else if p.x < -52. {
+        0.22
+    } else {
+        0.72
+    }
+}
 
 // Store the highest surface along each ray. Sample at pixel centers.
 pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
@@ -93,15 +106,13 @@ pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
     let ray = look.slope();
     let mut depth = vec![-8.; N * N];
     let project = |p: Vec3| {
-        (vec2(p.x, p.z) - ray * p.y) * (N as f32 / MAP_WIDTH) + Vec2::splat((N as f32 - 1.) * 0.5)
+        (vec2(p.x, p.z) - ray * p.y) * (N as f32 / look.shadow_width)
+            + Vec2::splat((N as f32 - 1.) * 0.5)
     };
     for m in &scene.0 {
         for t in m.vertices.as_chunks::<3>().0 {
             // Distant scenery and moving grass should not cast static shadows.
-            if t.iter().any(|v| v.uv.x != 0.)
-                || t.iter()
-                    .all(|v| v.position.x.abs().max(v.position.z.abs()) > look.shadow_reach)
-            {
+            if t.iter().any(|v| v.uv.x != 0.) || t.iter().all(|v| !(look.casts)(v.position)) {
                 continue;
             }
             let [a, b, c] = [0, 1, 2].map(|i| project(t[i].position));
@@ -132,7 +143,7 @@ pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
             }
         }
     }
-    let tinted = look.warmth.is_some() || look.haze.most > 0.;
+    let tinted = look.warmth.is_some() || look.haze.is_some();
     for m in scene.0.iter_mut().filter(|_| tinted) {
         for v in &mut m.vertices {
             let mut col = Color::from(v.color);
@@ -140,11 +151,14 @@ pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
                 let glow = (1. - v.position.distance(w.at) / w.reach).max(0.);
                 col = mix(col, rgb(w.color), glow * glow * w.most);
             }
-            let haze = look.haze;
+            let Some(haze) = look.haze else {
+                v.color = col.into();
+                continue;
+            };
             v.color = mix(
                 col,
                 rgb(haze.color),
-                ((v.position.length() - haze.start) / haze.span).clamp(0., haze.most),
+                ((v.position.length() - haze.start) / haze.span).clamp(0., (haze.most)(v.position)),
             )
             .into();
         }

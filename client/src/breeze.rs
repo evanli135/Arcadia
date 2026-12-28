@@ -65,7 +65,7 @@ pub fn material(map: Texture2D, look: &Look) -> Material {
         vec4(
             look.slope().x,
             look.slope().y,
-            light::MAP_WIDTH,
+            look.shadow_width,
             light::MAP_SIZE as f32,
         ),
     );

@@ -15,10 +15,11 @@ fn look(s: &Settings) -> Look {
         warmth: None,
         fov: s.fov,
         clear: 0,
-        shadow_reach: 42.,
+        haze: None,
+        casts: |p| p.x.abs().max(p.z.abs()) <= 42.,
+        shadow_width: 88.,
         ..Look::default()
     };
-    look.haze.most = 0.;
     look.sky.top = hex(s.sky[0]);
     look.sky.middle = hex(s.sky[1]);
     look.sky.horizon = hex(s.sky[2]);

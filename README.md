@@ -10,7 +10,13 @@ Click the game window to capture the mouse. Walk with WASD, hold left Shift to r
 
 ![First-person view of Onkeion](onkeion.png)
 
-This is a bounded walking study. The terrain sets eye height and simple footprints block movement. Buildings, crops and the river are scenery. Animals, villagers and Demeter are models from [art](art/README.md) and stand still for now. Run `./hill run -- --pantheon` to meet the other gods and mythical creatures.
+This is a bounded walking study. The terrain sets eye height and simple footprints block movement. Buildings and crops are scenery. Animals, villagers and Demeter are models from [art](art/README.md) and stand still for now. Run `./hill run -- --pantheon` to meet the other gods and mythical creatures.
+
+To reach the Ladon, follow the path toward the shrine and turn left at the crossroads. The water is lethal. Entering it triggers a 2.5 second death sequence and returns you to the village.
+
+![Ladon rapids and drifting cargo](river.png)
+
+The 36 m channel flows south at roughly 6 m/s. A crate starts underwater behind the upstream rocks every six seconds. The 60 Hz simulation integrates gravity, buoyancy, drag and torque at eight points per crate. Rendering samples the same wave heights. The current is prescribed and crates do not displace the rendered surface or collide with each other. Use `./hill run -- --preview --river` or `./hill run -- --preview --death` to capture either view.
 
 Eight more regions from the art kit can be explored with `./hill run --release -- --region silverwood`. The names are silverwood, black_crag, ladon_waters, singing_hills, asphodel_vale, sunless_garden, red_fallow and thelpusa. They are read from `art/regions` when the game starts. Water is shallow enough to wade, cliffs stop you, and there is nothing to do there yet but look.
 

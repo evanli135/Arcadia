@@ -49,19 +49,20 @@ impl Batch {
         self.shaded([a, b, c], [col; 3]);
     }
     pub fn shaded(&mut self, points: [Vec3; 3], colors: [Color; 3]) {
-        self.lit(points, colors, vec3(0.78, 0.5, -0.38));
+        self.lit(points, colors, crate::look::ONKEION_SUN.normalize());
     }
-    /// Paints a face in one of three values by how squarely it meets `light`.
+    /// Paints a face in one of three values by how squarely it meets `light`,
+    /// a direction of length one.
     pub fn lit(&mut self, [a, b, c]: [Vec3; 3], colors: [Color; 3], light: Vec3) {
         let n = (b - a).cross(c - a).normalize_or_zero();
         // Two-sided procedural faces use the same three paint values.
         let incidence = n.dot(light).abs();
-        let light = if incidence < 0.32 {
-            0.72
+        let light = if incidence < 0.22 {
+            0.82
         } else if incidence < 0.73 {
             0.95
         } else {
-            1.13
+            1.055
         };
         self.face([a, b, c], colors.map(|col| tint(col, light)));
     }

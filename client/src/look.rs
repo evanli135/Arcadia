@@ -35,13 +35,14 @@ pub struct Warmth {
     pub most: f32,
 }
 
-/// Tint that grows with distance from the middle of the map.
+/// Tint painted into the scene that grows with distance from the middle of
+/// the map, up to the most a given point may take.
 #[derive(Clone, Copy)]
 pub struct Haze {
     pub color: u32,
     pub start: f32,
     pub span: f32,
-    pub most: f32,
+    pub most: fn(Vec3) -> f32,
 }
 
 #[derive(Clone, Copy)]
@@ -85,7 +86,7 @@ pub struct Look {
     pub shade_fill: Vec3,
     pub lamps: Vec<Lamp>,
     pub warmth: Option<Warmth>,
-    pub haze: Haze,
+    pub haze: Option<Haze>,
     pub sky: Sky,
     /// Shown where nothing is drawn.
     pub clear: u32,
@@ -93,13 +94,18 @@ pub struct Look {
     pub fov: f32,
     /// Moving water shimmers between these two colors.
     pub water: [Vec3; 2],
-    /// Things farther than this from the middle of the map cast no shadow.
-    pub shadow_reach: f32,
+    /// Whether something at a point is near enough to cast a shadow.
+    pub casts: fn(Vec3) -> bool,
+    /// Width in meters of the square the shadow map covers.
+    pub shadow_width: f32,
 }
+
+/// Direction of Onkeion's evening sun.
+pub const ONKEION_SUN: Vec3 = vec3(0.35, 0.28, -1.);
 
 impl Default for Look {
     fn default() -> Self {
-        let sun = vec3(0.35, 0.28, -1.);
+        let sun = ONKEION_SUN;
         Self {
             sun,
             sun_at: sun,
@@ -109,14 +115,14 @@ impl Default for Look {
                 lift: vec3(0.028, 0.012, 0.002),
             },
             half: Tone {
-                scale: vec3(0.82, 0.74, 0.88),
-                lift: vec3(0.056, 0.024, 0.068),
+                scale: vec3(0.88, 0.83, 0.92),
+                lift: vec3(0.038, 0.028, 0.042),
             },
             shade: Tone {
-                scale: vec3(0.54, 0.58, 0.86),
-                lift: vec3(0.041, 0.024, 0.108),
+                scale: vec3(0.68, 0.70, 0.87),
+                lift: vec3(0.036, 0.036, 0.070),
             },
-            shade_fill: vec3(0.0, 0.042, 0.056),
+            shade_fill: vec3(0.012, 0.023, 0.033),
             // Amber light around the sacred sheaf and the gilded pediment.
             lamps: vec![
                 Lamp {
@@ -142,12 +148,12 @@ impl Default for Look {
                 color: 0xffce63,
                 most: 0.82,
             }),
-            haze: Haze {
+            haze: Some(Haze {
                 color: 0xffabb8,
                 start: 15.,
                 span: 95.,
-                most: 0.72,
-            },
+                most: crate::onkeion::light::haze,
+            }),
             sky: Sky {
                 horizon: 0xffb352,
                 middle: 0xff719b,
@@ -167,7 +173,8 @@ impl Default for Look {
             clear: 0xffc298,
             fov: 1.14,
             water: [vec3(0.22, 0.74, 0.76), vec3(1.0, 0.97, 0.71)],
-            shadow_reach: 32.,
+            casts: crate::onkeion::light::casts,
+            shadow_width: 120.,
         }
     }
 }
