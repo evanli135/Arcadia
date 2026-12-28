@@ -1,0 +1,267 @@
+//! Puts the story on screen: the plots at Onkeion, Ploutos at Thelpusa, what
+//! the player can do where they stand, and the words along the bottom.
+use crate::geometry::Batch;
+use crate::glb;
+use crate::scene::Scene;
+use hill_game::tale::{Deed, GROWTH, PLOTS, Plot, Tale, Who};
+use hill_game::walk::{Field, Walker};
+use macroquad::prelude::*;
+
+/// South of the road at Onkeion, west of the path and behind the opening view.
+pub const PLOT_AT: [(f32, f32); PLOTS] = [
+    (-3.4, 13.4),
+    (-1.9, 13.4),
+    (-0.4, 13.4),
+    (-3.4, 15.0),
+    (-1.9, 15.0),
+    (-0.4, 15.0),
+];
+const DEMETER: (f32, f32) = (0.9, -11.3);
+/// How near the player must stand to a plot or a person.
+const PLOT_REACH: f32 = 1.7;
+const TALK_REACH: f32 = 3.2;
+
+macro_rules! model {
+    ($path:literal) => {
+        &include_bytes!(concat!("../../art/models/", $path, ".glb"))[..]
+    };
+}
+
+/// What the story adds to the place the player is in.
+#[derive(Default)]
+struct Props {
+    /// A deed, where it is done and how near the player must be.
+    spots: Vec<(Deed, (f32, f32), f32)>,
+    /// Soil for every plot, then each plot as a sprout, half grown and ripe.
+    soil: Batch,
+    crops: Vec<[Batch; 3]>,
+    lit: Batch,
+    glow: Batch,
+}
+
+#[derive(Default)]
+pub struct Play {
+    pub tale: Tale,
+    props: Props,
+}
+
+/// Adds a model standing at `foot`, lit as the scene is.
+fn stand(lit: &mut Batch, glow: &mut Batch, file: &[u8], foot: Vec3, turn: f32, scene: &Scene) {
+    let turn = Quat::from_rotation_y(turn);
+    for t in glb::load(file).expect("a model from art/models") {
+        let p = t.points.map(|p| foot + turn * p);
+        if t.glow {
+            glow.face(p, t.colors);
+        } else if scene.home {
+            lit.shaded(p, t.colors);
+        } else {
+            lit.lit(p, t.colors, scene.look.sun);
+        }
+    }
+}
+
+/// The open spot nearest to `want` with room to stand around it.
+fn open_near(field: &Field, want: (f32, f32)) -> (f32, f32) {
+    let roomy = |x: f32, z: f32| {
+        [(0., 0.), (0.6, 0.), (-0.6, 0.), (0., 0.6), (0., -0.6)]
+            .iter()
+            .all(|(a, b)| field.clear(x + a, z + b))
+    };
+    let mut best = (want, f32::INFINITY);
+    for i in -24..=24 {
+        for j in -24..=24 {
+            let (x, z) = (want.0 + i as f32 * 0.5, want.1 + j as f32 * 0.5);
+            let away = (x - want.0).hypot(z - want.1);
+            if away < best.1 && roomy(x, z) {
+                best = ((x, z), away);
+            }
+        }
+    }
+    best.0
+}
+
+impl Play {
+    /// Call on entering a place: builds what the story adds there.
+    pub fn enter(&mut self, scene: &mut Scene) {
+        let mut props = Props::default();
+        let ground = |f: &Field, (x, z): (f32, f32)| vec3(x, f.ground(x, z), z);
+        match scene.name.as_str() {
+            "onkeion" => {
+                props
+                    .spots
+                    .push((Deed::Greet(Who::Demeter), DEMETER, TALK_REACH));
+                for (i, &at) in PLOT_AT.iter().enumerate() {
+                    props.spots.push((Deed::Sow(i), at, PLOT_REACH));
+                    props.spots.push((Deed::Reap(i), at, PLOT_REACH));
+                    let foot = ground(&scene.field, at);
+                    props
+                        .soil
+                        .block(foot + vec3(0., 0.03, 0.), vec3(1.25, 0.12, 1.25), 0x4a2a24);
+                    props
+                        .soil
+                        .block(foot + vec3(0., 0.06, 0.), vec3(1.05, 0.12, 1.05), 0x6a3c2c);
+                    let stages = [
+                        model!("crops/barley_1"),
+                        model!("crops/barley_2"),
+                        model!("crops/barley_3"),
+                    ];
+                    props.crops.push(stages.map(|file: &[u8]| {
+                        let (mut lit, mut glow) = (Batch::default(), Batch::default());
+                        for k in 0..9 {
+                            let offset = vec3((k % 3) as f32 - 1., 0., (k / 3) as f32 - 1.) * 0.33;
+                            let at = foot + offset + vec3(0., 0.1, 0.);
+                            stand(&mut lit, &mut glow, file, at, k as f32 * 1.9, scene);
+                        }
+                        lit
+                    }));
+                }
+            }
+            "thelpusa" => {
+                let spawn = scene.field.spawn();
+                let at = open_near(&scene.field, (spawn.0 + 2.5, spawn.1 - 7.));
+                let foot = ground(&scene.field, at);
+                // He faces south, toward the road in from the Vale.
+                stand(
+                    &mut props.lit,
+                    &mut props.glow,
+                    model!("gods/god_ploutos"),
+                    foot,
+                    0.,
+                    scene,
+                );
+                scene.field.add(at.0, at.1, 0.5, 0.5);
+                props
+                    .spots
+                    .push((Deed::Greet(Who::Ploutos), at, TALK_REACH));
+            }
+            _ => {}
+        }
+        self.props = props;
+        self.tale.arrive(&scene.name);
+    }
+
+    /// The nearest thing the player can do here, with the words for it.
+    pub fn offer(&self, p: &Walker) -> Option<(Deed, &'static str)> {
+        self.props
+            .spots
+            .iter()
+            .filter_map(|&(deed, at, reach)| {
+                let away = (p.x - at.0).hypot(p.z - at.1);
+                let words = self.tale.offer(deed).filter(|_| away <= reach)?;
+                Some((away, deed, words))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, deed, words)| (deed, words))
+    }
+
+    /// Draws what is lit by the sun, or what glows, with the material in use.
+    pub fn draw(&self, glow: bool) {
+        if glow {
+            self.props.glow.draw();
+            return;
+        }
+        self.props.soil.draw();
+        self.props.lit.draw();
+        for (plot, stages) in self.tale.plots.iter().zip(&self.props.crops) {
+            match plot {
+                Plot::Bare => {}
+                Plot::Growing(age) if *age < GROWTH / 2 => stages[0].draw(),
+                Plot::Growing(_) => stages[1].draw(),
+                Plot::Ripe => stages[2].draw(),
+            }
+        }
+    }
+
+    /// The goal, the purse and whatever is being said, over the picture.
+    pub fn overlay(&self) {
+        let panel = Color::new(0.1, 0.08, 0.12, 0.72);
+        let purse = self.tale.purse;
+        let purse = format!(
+            "Seed {}    Barley {}    Drachmae {}",
+            purse.seeds, purse.sheaves, purse.drachmae
+        );
+        let wide = measure_text(self.tale.goal(), None, 20, 1.)
+            .width
+            .max(measure_text(&purse, None, 18, 1.).width);
+        draw_rectangle(18., 18., wide + 28., 62., panel);
+        draw_text(self.tale.goal(), 32., 42., 20., WHITE);
+        draw_text(&purse, 32., 68., 18., Color::from_hex(0xffe9a8));
+        let Some(line) = self.tale.line() else {
+            return;
+        };
+        let rows = wrap(line.words, (screen_width() * 0.62).min(820.));
+        let wide = rows
+            .iter()
+            .map(|r| measure_text(r, None, 22, 1.).width)
+            .fold(0., f32::max);
+        let named = !line.speaker.is_empty();
+        let tall = rows.len() as f32 * 28. + if named { 54. } else { 26. };
+        let (x, mut y) = ((screen_width() - wide) * 0.5, screen_height() - tall - 70.);
+        draw_rectangle(x - 18., y, wide + 36., tall, panel);
+        y += 30.;
+        if named {
+            draw_text(line.speaker, x, y, 22., Color::from_hex(0xffc83d));
+            y += 28.;
+        }
+        for row in rows {
+            draw_text(&row, x, y, 22., WHITE);
+            y += 28.;
+        }
+    }
+}
+
+/// Breaks words into rows no wider than `width` pixels at the size lines are drawn.
+fn wrap(words: &str, width: f32) -> Vec<String> {
+    let mut rows = vec![String::new()];
+    for word in words.split_whitespace() {
+        let row = rows.last_mut().expect("at least one row");
+        let longer = if row.is_empty() {
+            word.to_string()
+        } else {
+            format!("{row} {word}")
+        };
+        if !row.is_empty() && measure_text(&longer, None, 22, 1.).width > width {
+            rows.push(word.to_string());
+        } else {
+            *row = longer;
+        }
+    }
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plots_and_demeter_can_be_reached_in_onkeion() {
+        let field = crate::onkeion::field_for_tests();
+        for (x, z) in PLOT_AT {
+            // The player stands on the plot itself to work it.
+            assert!(field.clear(x, z), "plot at {x}, {z} is blocked");
+            assert!(z > 12., "plot at {x}, {z} would show in the opening view");
+        }
+        // Somewhere within reach of Demeter is open ground.
+        let near = open_near(&field, (DEMETER.0, DEMETER.1 + 1.5));
+        let away = (near.0 - DEMETER.0).hypot(near.1 - DEMETER.1);
+        assert!(
+            away < TALK_REACH,
+            "nearest open ground is {away} m from Demeter"
+        );
+    }
+
+    #[test]
+    fn only_what_the_story_allows_is_offered() {
+        let mut play = Play::default();
+        play.props.spots.push((Deed::Sow(0), (0., 0.), PLOT_REACH));
+        play.props
+            .spots
+            .push((Deed::Greet(Who::Demeter), (2., 0.), TALK_REACH));
+        let p = Walker::at((0.2, 0.));
+        // No seed yet, so the plot offers nothing and Demeter is nearest.
+        assert_eq!(play.offer(&p).map(|o| o.0), Some(Deed::Greet(Who::Demeter)));
+        play.tale.act(Deed::Greet(Who::Demeter));
+        assert_eq!(play.offer(&p).map(|o| o.0), Some(Deed::Sow(0)));
+        assert_eq!(play.offer(&Walker::at((30., 30.))), None);
+    }
+}

@@ -6,7 +6,10 @@ A custom Rust 2024 engine and fantasy homestead game. Initial target is single-p
 
 Run `./hill run` from this folder. The wrapper forwards arguments to Cargo and selects the installed macOS 26.5 SDK when available and SDKROOT is unset. The local linker failed on the default 27.0 SDK. On other setups use `cargo run` directly.
 
-Click the game window to capture the mouse. Walk with WASD, hold left Shift to run and press Esc to release the pointer. Arrow keys also look around. Use `./hill run --release` for smoother rendering. Run `./hill run -- --preview` to save the opening view to onkeion.png and exit.
+Click the game window to capture the mouse. Walk with WASD, hold left Shift to run, jump with Space, act with E and press Esc to release the pointer.
+
+The first story: speak with Demeter at her temple up the road, sow the six plots south of where you start, reap the barley when it ripens, carry it east through Asphodel Vale to Thelpusa and sell it to Ploutos. Then tell Demeter. After that Ploutos buys barley at three drachmae a sheaf and sells seed at one.
+ Arrow keys also look around. Use `./hill run --release` for smoother rendering. Run `./hill run -- --preview` to save the opening view to onkeion.png and exit.
 
 ![First-person view of Onkeion](onkeion.png)
 

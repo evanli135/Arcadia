@@ -5,6 +5,7 @@ mod glb;
 mod json;
 mod look;
 mod onkeion;
+mod play;
 mod region;
 mod river;
 mod scene;
@@ -93,6 +94,8 @@ async fn main() {
         mut air,
         mut exits,
     } = Stage::load(region().as_deref(), pantheon);
+    let mut play = play::Play::default();
+    play.enter(&mut scene);
     let mut wash = wash::Wash::new();
     let mut river = hill_game::ladon::River::default();
     let mut rapids = river::Rapids::new();
@@ -166,11 +169,20 @@ async fn main() {
             pitch += d.y * screen_height() * 0.0012;
         }
         let axis = |a, b| i32::from(is_key_down(a)) as f32 - i32::from(is_key_down(b)) as f32;
-        // At the edge of a place, E takes the road to the next.
-        let road = (p.dead_ticks == 0)
+        // E does whatever the story offers here. Failing that, at the edge
+        // of a place, it takes the road to the next.
+        let alive = p.dead_ticks == 0 && !preview;
+        let deed = alive.then(|| play.offer(&p)).flatten();
+        if let Some((deed, _)) = deed.filter(|_| is_key_pressed(KeyCode::E)) {
+            play.tale.act(deed);
+        }
+        if alive && is_key_pressed(KeyCode::Space) {
+            p.jump();
+        }
+        let road = (alive && deed.is_none())
             .then(|| atlas::road_at(&exits, &p))
             .flatten();
-        if let Some((side, to)) = road.filter(|_| is_key_pressed(KeyCode::E) && !preview) {
+        if let Some((side, to)) = road.filter(|_| is_key_pressed(KeyCode::E)) {
             // Building a place takes a few seconds, so say where we are going.
             clear_background(Color::from_hex(0x1e1230));
             let words = format!("On the road to {}", atlas::title(to));
@@ -190,6 +202,7 @@ async fn main() {
                 air,
                 exits,
             } = Stage::load((to != atlas::HOME).then_some(to), pantheon);
+            play.enter(&mut scene);
             // Arrive by the road that leads back, facing into the place.
             let back = side.opposite();
             let arrive = exits.iter().find(|e| e.0 == back).map(|e| e.2);
@@ -219,6 +232,7 @@ async fn main() {
                 river.step();
             }
             last = p;
+            play.tale.tick();
             p.step(
                 &scene.field,
                 dir.x,
@@ -248,7 +262,11 @@ async fn main() {
         };
         let eye = vec3(
             x,
-            scene.field.ground(x, z) + 1.62 + 0.025 * (stride * 4.).sin(),
+            scene.field.ground(x, z)
+                + 1.62
+                + 0.025 * (stride * 4.).sin()
+                + last.lift
+                + (p.lift - last.lift) * t,
             z,
         );
         let view = forward * pitch.cos() + Vec3::Y * pitch.sin();
@@ -293,6 +311,7 @@ async fn main() {
             }
             mover.draw(false);
         }
+        play.draw(false);
         drawn += scene.tiles.draw(sight);
         scene.backdrop.draw();
         gl_use_default_material();
@@ -302,6 +321,7 @@ async fn main() {
             gl_use_material(glow);
             scene.glow.draw();
             drawn += scene.glow_tiles.draw(sight);
+            play.draw(true);
             gl_use_material(shine);
             region::air::halos(&scene.look.lamps, eye, view).draw();
             region::air::drift(&scene.motes, time, eye, view).draw();
@@ -311,6 +331,7 @@ async fn main() {
             for mover in &scene.movers {
                 mover.draw(true);
             }
+            play.draw(true);
         }
         if scene.home {
             rapids.draw(&river);
@@ -340,8 +361,19 @@ async fn main() {
             });
             break;
         }
-        if let Some((side, to)) = road.filter(|_| !preview) {
-            let words = format!("E   Take the road {} to {}", side.name(), atlas::title(to));
+        if !preview {
+            play.overlay();
+        }
+        let words = match (deed, road) {
+            (Some((_, words)), _) => Some(format!("E   {words}")),
+            (_, Some((side, to))) => Some(format!(
+                "E   Take the road {} to {}",
+                side.name(),
+                atlas::title(to)
+            )),
+            _ => None,
+        };
+        if let Some(words) = words {
             let wide = measure_text(&words, None, 22, 1.).width;
             let (x, y) = ((screen_width() - wide) * 0.5, screen_height() * 0.72);
             draw_rectangle(
@@ -357,12 +389,12 @@ async fn main() {
             draw_rectangle(
                 18.,
                 screen_height() - 55.,
-                461.,
+                690.,
                 37.,
                 Color::new(0.1, 0.08, 0.12, 0.72),
             );
             draw_text(
-                "Click to look   /   WASD walk   /   Shift run   /   Esc release",
+                "Click to look   /   WASD walk   /   Shift run   /   Space jump   /   E act   /   Esc release",
                 30.,
                 screen_height() - 31.,
                 17.,

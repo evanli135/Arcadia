@@ -742,8 +742,35 @@ def shade():
     return m
 
 
+def horn_of_plenty(m=None):
+    """A goat's horn spilling grain and fruit. Held by its narrow end."""
+    m = m or Model("horn_of_plenty")
+    m.limb([(0, .06, -.12), (0, .02, .0), (0, -.06, .14), (0, -.2, .26)], [.012, .04, .075, .115], "#C8862E", "#FFE9A8", sides=8)
+    m.ring((0, -.2, .26), .115, .014, GOLD, 9, "y")
+    for k, c in enumerate(("#C8303A", "#FFC83D", "#7A2A8A", "#FF8A3A", "#8AC83A", "#FFE08A")):
+        a = k*1.05
+        m.ball((.055*math.cos(a), -.25-.02*(k % 2), .27+.055*math.sin(a)), .045, c, sides=6)
+    for k in range(3):
+        m.loft([((-.04+.04*k, -.26, .3), .016, .016), ((-.07+.07*k, -.34, .46), .02, .012), ((-.08+.08*k, -.36, .52), 0, 0)], 4, "#E8B02E", "#FFF0A0")
+    return m
+
+
+def ploutos():
+    """Demeter's son by Iasion: a boy who carries the wealth of the harvest.
+    The comic poets made him blind, so that he rewards without choosing; his eyes are closed."""
+    m, P, k = person("god_ploutos", "#E0A070", ("#E8A82E", "#FFF0A0"), ("#F0E0B0", "#FFFFFF"), GOLD, 1.2, 1.1, short=True, style="wild",
+                     left=horn_of_plenty, sash="#C8862E", trimglow=True)
+    for j in range(7):                                    # a wreath of barley ears
+        a = math.pi*2*j/7
+        m.loft([(P(.17*math.cos(a), .02+.15*math.sin(a), 1.8), .028*k, .02*k), (P(.21*math.cos(a), .02+.19*math.sin(a), 1.9), 0, 0)], 4, "#E8B02E", "#FFF0A0")
+    for sgn in (-1, 1):                                   # closed eyelids over the eyes
+        m.ball(P(sgn*.075, -.185, 1.62), (.05*k, .02*k, .034*k), "#E0A070", "#F0B888", sides=7)
+        m.box(P(sgn*.075, -.2, 1.6), (.07*k, .01, .008), "#6A3A1E")
+    return m
+
+
 def gods():
-    return [demeter(), hephaestus(), artemis(), pan(), poseidon(), persephone(), ares(), unnamed_daughter()]
+    return [demeter(), hephaestus(), artemis(), pan(), poseidon(), persephone(), ares(), unnamed_daughter(), ploutos()]
 
 
 def folk():

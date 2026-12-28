@@ -319,6 +319,18 @@ fn solids(m: &mut Batch, f: &mut Field) {
 }
 pub use village::offering;
 
+/// Onkeion's ground and everything solid on it, without the drawing.
+#[cfg(test)]
+pub fn field_for_tests() -> Field {
+    let mut field = Field::default();
+    let mut mesh = Batch::default();
+    rand::srand(82);
+    land(&mut mesh);
+    solids(&mut mesh, &mut field);
+    let _ = residents::place(&mut mesh, &mut field, false);
+    field
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
