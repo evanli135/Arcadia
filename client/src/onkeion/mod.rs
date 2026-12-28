@@ -225,6 +225,7 @@ pub fn build(pantheon: bool) -> Scene {
     land(&mut m);
     solids(&mut m, &mut f);
     let (glow, mut movers) = residents::place(&mut m, &mut f, pantheon);
+    wall(&mut m, &f);
     // Those who move cast their shadows from where they stand at rest.
     let mut casters = vec![&mut m];
     casters.extend(movers.iter_mut().map(|v| &mut v.lit));
@@ -248,6 +249,52 @@ pub fn build(pantheon: bool) -> Scene {
     }
 }
 /// Buildings, trees, crops and vessels.
+/// The wall along the east side, just past where a walker can go, with its
+/// gate standing open where the road to Asphodel Vale leaves.
+fn wall(m: &mut Batch, f: &Field) {
+    const EAST: f32 = 20.1;
+    let (_, gate) = hill_game::atlas::exit(f, hill_game::atlas::Side::East);
+    let (stone, dark, wood) = (0xc9b8a8, 0xa8968c, 0x6a3c2c);
+    let foot = |z: f32| base(EAST, z);
+    // Courses of stone in 2 m lengths, with a merlon on every other one.
+    let mut z = -38.;
+    let mut course = 0;
+    while z < 24. {
+        course += 1;
+        let mid = z + 1.;
+        z += 2.;
+        if (mid - gate).abs() < 2.6 {
+            continue;
+        }
+        let at = foot(mid);
+        let tall = 3.3 + 0.12 * (mid * 0.9).sin();
+        let color = if course % 3 == 0 { dark } else { stone };
+        m.block(
+            at + Y * (tall * 0.5 - 0.4),
+            vec3(0.9, tall + 0.8, 2.02),
+            color,
+        );
+        if course % 2 == 0 {
+            m.block(at + Y * (tall + 0.3), vec3(0.9, 0.6, 1.0), stone);
+        }
+    }
+    // Two towers and a lintel frame the gate. The doors stand open, outward.
+    let at = foot(gate);
+    for side in [-1., 1.] {
+        let tower = at + Z * side * 2.5;
+        m.block(tower + Y * 2.3, vec3(1.7, 5.6, 1.7), stone);
+        m.block(tower + Y * 5.3, vec3(2.0, 0.5, 2.0), dark);
+        m.block(tower + Y * 5.8, vec3(0.7, 0.6, 0.7), 0xffc83d);
+        let hinge = at + Z * side * 1.6 + X * 0.5;
+        m.block(hinge + X * 0.8 + Y * 1.6, vec3(1.6, 3.2, 0.16), wood);
+        for y in [0.6, 1.6, 2.6] {
+            m.block(hinge + X * 0.8 + Y * y, vec3(1.64, 0.14, 0.2), 0x3a2a4a);
+        }
+    }
+    m.block(at + Y * 3.9, vec3(1.1, 0.9, 3.4), dark);
+    m.block(at + Y * 4.5, vec3(0.5, 0.35, 1.2), 0xffc83d);
+}
+
 fn solids(m: &mut Batch, f: &mut Field) {
     for (x, z) in [(-7., -5.), (7., -8.), (12., -15.), (-9., 11.), (10., 15.)] {
         village::house(m, f, x, z);
