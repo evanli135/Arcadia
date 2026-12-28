@@ -25,6 +25,8 @@ pub struct Mover {
     pub phase: f32,
     /// Radians turned from rest.
     pub angle: f32,
+    /// Carried off by a beast, and not drawn until it is driven away.
+    pub hidden: bool,
 }
 
 /// How near the walker must be for a villager to look, and how far they turn.
@@ -41,6 +43,7 @@ impl Mover {
             motion,
             phase: pivot.x * 1.7 + pivot.z * 2.3,
             angle: 0.,
+            hidden: false,
         }
     }
     /// The angle to hold at `time` with the walker at `walker`.
@@ -82,6 +85,9 @@ impl Mover {
     }
     /// Draws the lit or the glowing part with the material in use.
     pub fn draw(&self, glow: bool) {
+        if self.hidden {
+            return;
+        }
         let gl = unsafe { get_internal_gl().quad_gl };
         gl.push_model_matrix(self.placed());
         if glow { &self.glow } else { &self.lit }.draw();

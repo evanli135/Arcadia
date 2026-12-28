@@ -6,9 +6,11 @@ A custom Rust 2024 engine and fantasy homestead game. Initial target is single-p
 
 Run `./hill run` from this folder. The wrapper forwards arguments to Cargo and selects the installed macOS 26.5 SDK when available and SDKROOT is unset. The local linker failed on the default 27.0 SDK. On other setups use `cargo run` directly.
 
-Click the game window to capture the mouse. Walk with WASD, hold left Shift to run, jump with Space, act with E and press Esc to release the pointer.
+Click the game window to capture the mouse. Walk with WASD, hold left Shift to run, jump with Space, act with E, strike with F and press Esc to release the pointer.
 
 The first story: speak with Demeter at her temple up the road, sow the six plots south of where you start, reap the barley when it ripens, carry it east through Asphodel Vale to Thelpusa and sell it to Ploutos. Then tell Demeter. After that Ploutos buys barley at three drachmae a sheaf and sells seed at one.
+
+Once the first seed is in the ground, a monster comes to Onkeion every 75 seconds: Lycaon the wolf and the Erymanthian boar through the east gate, the giant crab out of the Ladon. Each makes for the nearest villager and carries them off unless you strike it enough times first (three, five and seven blows). A blow knocks it back, and it knocks you back if it touches you. A beaten monster runs and the village pays you. Taken villagers return when it has gone.
  Arrow keys also look around. Use `./hill run --release` for smoother rendering. Run `./hill run -- --preview` to save the opening view to onkeion.png and exit.
 
 ![First-person view of Onkeion](onkeion.png)

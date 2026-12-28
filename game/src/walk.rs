@@ -230,6 +230,11 @@ impl Walker {
             ..Self::default()
         }
     }
+    /// Knocks the walker along the ground. Their own legs soon take over again.
+    pub fn shove(&mut self, vx: f32, vz: f32) {
+        self.vx += vx;
+        self.vz += vz;
+    }
     /// Leaves the ground, if standing on it.
     pub fn jump(&mut self) {
         if self.lift == 0. && self.dead_ticks == 0 {

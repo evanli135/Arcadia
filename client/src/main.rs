@@ -179,6 +179,9 @@ async fn main() {
         if alive && is_key_pressed(KeyCode::Space) {
             p.jump();
         }
+        if alive && is_key_pressed(KeyCode::F) {
+            play.strike(&p, (yaw.sin(), -yaw.cos()));
+        }
         let road = (alive && deed.is_none())
             .then(|| atlas::road_at(&exits, &p))
             .flatten();
@@ -232,7 +235,7 @@ async fn main() {
                 river.step();
             }
             last = p;
-            play.tale.tick();
+            play.tick(&mut scene, &mut p);
             p.step(
                 &scene.field,
                 dir.x,
@@ -332,6 +335,7 @@ async fn main() {
                 mover.draw(true);
             }
             play.draw(true);
+            play.draw_beast(&scene);
         }
         if scene.home {
             rapids.draw(&river);
@@ -389,12 +393,12 @@ async fn main() {
             draw_rectangle(
                 18.,
                 screen_height() - 55.,
-                690.,
+                800.,
                 37.,
                 Color::new(0.1, 0.08, 0.12, 0.72),
             );
             draw_text(
-                "Click to look   /   WASD walk   /   Shift run   /   Space jump   /   E act   /   Esc release",
+                "Click to look   /   WASD walk   /   Shift run   /   Space jump   /   E act   /   F strike   /   Esc release",
                 30.,
                 screen_height() - 31.,
                 17.,

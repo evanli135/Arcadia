@@ -83,6 +83,12 @@ pub enum Cue {
     NothingToSell,
     Report,
     Blessing,
+    Wolf,
+    Boar,
+    Crab,
+    Taken,
+    Driven,
+    Fed,
 }
 
 pub fn say(cue: Cue) -> Line {
@@ -128,6 +134,27 @@ pub fn say(cue: Cue) -> Line {
             "Sold, and at a fair price? Then Onkeion eats this winter. Keep the plots full. The roads are open to you.",
         ),
         Blessing => ("Demeter", "The ground remembers who tends it."),
+        Wolf => (
+            "",
+            "Lycaon is at the east gate. He was a king before Zeus made him a wolf, and he still eats like one. Strike him with F.",
+        ),
+        Boar => (
+            "",
+            "The Erymanthian boar is through the east gate. Strike it with F before it reaches the village.",
+        ),
+        Crab => (
+            "",
+            "A giant crab is climbing out of the Ladon in the west. Strike it with F.",
+        ),
+        Taken => (
+            "",
+            "It has carried a villager off. Drive it away and they will come back.",
+        ),
+        Driven => (
+            "",
+            "It turns and runs. The village scrapes together a few drachmae for you.",
+        ),
+        Fed => ("", "It has what it came for, and goes."),
     };
     Line { speaker, words }
 }
@@ -158,6 +185,10 @@ impl Tale {
     }
     pub fn line(&self) -> Option<Line> {
         self.spoken.map(|(cue, _)| say(cue))
+    }
+    /// Says a line that something outside the story's chapters calls for.
+    pub fn tell(&mut self, cue: Cue) {
+        self.speak(cue);
     }
     fn speak(&mut self, cue: Cue) -> Cue {
         self.spoken = Some((cue, HEARD));
@@ -393,6 +424,12 @@ mod tests {
             NothingToSell,
             Report,
             Blessing,
+            Wolf,
+            Boar,
+            Crab,
+            Taken,
+            Driven,
+            Fed,
         ] {
             let words = say(cue).words;
             assert!(words.len() > 10 && words.len() < 200, "{cue:?}");

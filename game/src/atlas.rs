@@ -135,6 +135,48 @@ pub fn exit(field: &Field, side: Side) -> (f32, f32) {
     at(best.0.0, best.0.1)
 }
 
+/// The next half-meter step on the shortest walk from `from` to within `near`
+/// of `to`, or `None` if there is no way. People stand inside solid
+/// footprints, which is why arriving near them has to be enough.
+pub fn toward(field: &Field, from: (f32, f32), to: (f32, f32), near: f32) -> Option<(f32, f32)> {
+    let at = |i: i32, j: i32| (from.0 + i as f32 * CELL, from.1 + j as f32 * CELL);
+    let slot = |i: i32, j: i32| ((i + HALF) * (2 * HALF + 1) + j + HALF) as usize;
+    let close = |p: (f32, f32)| (p.0 - to.0).hypot(p.1 - to.1) <= near;
+    if close(from) {
+        return Some(from);
+    }
+    // Each cell remembers the first step that led to it.
+    let mut first = vec![None; ((2 * HALF + 1) * (2 * HALF + 1)) as usize];
+    first[slot(0, 0)] = Some((0, 0));
+    let mut queue = VecDeque::from([(0, 0)]);
+    while let Some((i, j)) = queue.pop_front() {
+        let here = at(i, j);
+        for (a, b) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let (i2, j2) = (i + a, j + b);
+            let there = at(i2, j2);
+            if i2.abs() > HALF
+                || j2.abs() > HALF
+                || first[slot(i2, j2)].is_some()
+                || !field.open(here, there)
+                || !safe(field, there.0, there.1)
+            {
+                continue;
+            }
+            let step = if (i, j) == (0, 0) {
+                (a, b)
+            } else {
+                first[slot(i, j)]?
+            };
+            first[slot(i2, j2)] = Some(step);
+            if close(there) {
+                return Some(at(step.0, step.1));
+            }
+            queue.push_back((i2, j2));
+        }
+    }
+    None
+}
+
 /// How near an exit a walker must be to take the road.
 pub const NEAR: f32 = 2.5;
 

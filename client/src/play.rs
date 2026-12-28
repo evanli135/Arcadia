@@ -2,8 +2,10 @@
 //! the player can do where they stand, and the words along the bottom.
 use crate::geometry::Batch;
 use crate::glb;
+use crate::onkeion::life::Motion;
 use crate::scene::Scene;
-use hill_game::tale::{Deed, GROWTH, PLOTS, Plot, Tale, Who};
+use hill_game::raid::{Event, Kind, Raid};
+use hill_game::tale::{Chapter, Cue, Deed, GROWTH, PLOTS, Plot, Tale, Who};
 use hill_game::walk::{Field, Walker};
 use macroquad::prelude::*;
 
@@ -37,11 +39,17 @@ struct Props {
     crops: Vec<[Batch; 3]>,
     lit: Batch,
     glow: Batch,
+    /// Where each villager stands, and which mover draws them.
+    villagers: Vec<(f32, f32)>,
+    movers: Vec<usize>,
+    /// The wolf, the boar and the crab, each standing at the origin.
+    beasts: Vec<(Batch, Batch)>,
 }
 
 #[derive(Default)]
 pub struct Play {
     pub tale: Tale,
+    pub raid: Raid,
     props: Props,
 }
 
@@ -90,6 +98,24 @@ impl Play {
                 props
                     .spots
                     .push((Deed::Greet(Who::Demeter), DEMETER, TALK_REACH));
+                for (i, mover) in scene.movers.iter().enumerate() {
+                    if let Motion::Watch(_) = mover.motion {
+                        props.villagers.push((mover.pivot.x, mover.pivot.z));
+                        props.movers.push(i);
+                    }
+                }
+                let models = [
+                    model!("mythical_creatures/lycaon_wolf"),
+                    model!("mythical_creatures/erymanthian_boar"),
+                    model!("mythical_creatures/giant_crab"),
+                ];
+                props.beasts = models
+                    .map(|file| {
+                        let (mut lit, mut glow) = (Batch::default(), Batch::default());
+                        stand(&mut lit, &mut glow, file, Vec3::ZERO, 0., scene);
+                        (lit, glow)
+                    })
+                    .into();
                 for (i, &at) in PLOT_AT.iter().enumerate() {
                     props.spots.push((Deed::Sow(i), at, PLOT_REACH));
                     props.spots.push((Deed::Reap(i), at, PLOT_REACH));
@@ -138,6 +164,59 @@ impl Play {
         }
         self.props = props;
         self.tale.arrive(&scene.name);
+    }
+
+    /// One physics tick. Barley grows everywhere. Raids happen at Onkeion,
+    /// once there is a crop in the ground worth staying for.
+    pub fn tick(&mut self, scene: &mut Scene, p: &mut Walker) {
+        self.tale.tick();
+        let early = matches!(self.tale.chapter, Chapter::Arrival | Chapter::Sowing);
+        if !scene.home || early {
+            return;
+        }
+        match self.raid.tick(&scene.field, &self.props.villagers, p) {
+            Some(Event::Came(kind)) => self.tale.tell(match kind {
+                Kind::Wolf => Cue::Wolf,
+                Kind::Boar => Cue::Boar,
+                Kind::Crab => Cue::Crab,
+            }),
+            Some(Event::Took(_)) => self.tale.tell(Cue::Taken),
+            Some(Event::Fed) => self.tale.tell(Cue::Fed),
+            _ => {}
+        }
+        for (taken, &mover) in self.raid.taken.iter().zip(&self.props.movers) {
+            scene.movers[mover].hidden = *taken;
+        }
+    }
+
+    /// The player swings at whatever is in front of them.
+    pub fn strike(&mut self, p: &Walker, facing: (f32, f32)) {
+        if let Some(Event::Driven(kind)) = self.raid.strike(p, facing) {
+            self.tale.purse.drachmae += kind.nature().2;
+            self.tale.tell(Cue::Driven);
+        }
+    }
+
+    /// Draws the beast, which is not in the baked shadows, at full brightness.
+    pub fn draw_beast(&self, scene: &Scene) {
+        let (Some(b), true) = (self.raid.beast, scene.home) else {
+            return;
+        };
+        let Some((lit, glow)) = self.props.beasts.get(b.kind as usize) else {
+            return;
+        };
+        // It rears back for a moment when struck.
+        let flinch = (1. - b.stung as f32 / 14.).max(0.) * -0.35;
+        let at = vec3(b.x, scene.field.ground(b.x, b.z), b.z);
+        let gl = unsafe { get_internal_gl().quad_gl };
+        gl.push_model_matrix(
+            Mat4::from_translation(at)
+                * Mat4::from_rotation_y(b.facing)
+                * Mat4::from_rotation_x(flinch),
+        );
+        lit.draw();
+        glow.draw();
+        gl.pop_model_matrix();
     }
 
     /// The nearest thing the player can do here, with the words for it.
@@ -248,6 +327,26 @@ mod tests {
             away < TALK_REACH,
             "nearest open ground is {away} m from Demeter"
         );
+    }
+
+    #[test]
+    fn beasts_can_walk_from_their_roads_to_every_villager() {
+        use hill_game::atlas;
+        let field = crate::onkeion::field_for_tests();
+        let villagers = [(-2.7, -0.2), (-0.7, 3.0), (3.1, -0.4), (-3.6, 9.4)];
+        for kind in [Kind::Wolf, Kind::Crab] {
+            let mut at = atlas::exit(&field, kind.road());
+            for to in villagers {
+                // Follow the steps all the way, as a beast would.
+                let mut steps = 0;
+                while (at.0 - to.0).hypot(at.1 - to.1) > 1.5 {
+                    at = atlas::toward(&field, at, to, 1.5)
+                        .unwrap_or_else(|| panic!("{kind:?} has no way to {to:?} from {at:?}"));
+                    steps += 1;
+                    assert!(steps < 400, "{kind:?} wanders on the way to {to:?}");
+                }
+            }
+        }
     }
 
     #[test]
