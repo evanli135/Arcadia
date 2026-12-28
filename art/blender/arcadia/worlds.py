@@ -528,7 +528,7 @@ def library():
     if not _library:
         from . import flora, fauna, people, places
         _library.update({"crops": flora.crops(), "wild_plants": flora.wild(), "farm_animals": fauna.farm(), "mythical_creatures": fauna.myth(),
-                         "gods": people.gods(), "villagers": people.folk(), "tools": people.tools(), "buildings_and_props": places.places()})
+                         "gods": people.gods(), "villagers": people.folk(), "tools": people.tools(), "equipment": people.equipment(), "buildings_and_props": places.places()})
         for models in _library.values():
             for m in models:
                 if m.kind != "backdrop":

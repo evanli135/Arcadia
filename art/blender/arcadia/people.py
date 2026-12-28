@@ -120,7 +120,261 @@ def shield(m=None):
     return m
 
 
-TOOLS = [hoe, sickle, hammer, bow, spear, trident, panpipes, lantern, watering_can, fishing_rod, plough, basket, shield]
+def scythe(m=None):
+    """A long mowing scythe: bent snath, two grips and a curved blade low on the swing."""
+    m = m or Model("scythe")
+    m.limb([(0, 0, -.75), (0, 0, .2), (.03, 0, .7), (.0, 0, 1.0)], [.022, .022, .02, .02], "#6A3426", "#C07A4A")
+    for z in (-.05, .42):
+        m.tube((.01, 0, z), (.01, -.16, z+.03), .016, .014, "#4A2430", "#B0683E", sides=5)
+    # The blade sweeps out to the side and tapers to a point.
+    pts = [(0, 0, .98), (-.2, 0, 1.03), (-.45, 0, 1.01), (-.68, 0, .92), (-.85, 0, .78)]
+    m.loft([(p, .012, w) for p, w in zip(pts, (.03, .05, .05, .035, .002))], 4, "#8A7AA8", "#F0ECFF")
+    m.ring((0, 0, .97), .028, .01, "#C8902E", 6)
+    return m
+
+
+def pickaxe(m=None):
+    """A miner's pick for the ore of the Black Crag."""
+    m = m or Model("pickaxe")
+    m.tube((0, 0, -.4), (0, 0, .5), .026, .03, "#4A2430", "#B0683E")
+    m.box((0, 0, .45), (.1, .07, .09), "#3A2A4A", "#B08A9A")
+    for s in (-1, 1):
+        # One side comes to a point, the other to a chisel edge.
+        end = (.003, .003) if s < 0 else (.006, .04)
+        m.loft([((s*.04, 0, .5), .04, .03), ((s*.22, 0, .49), .03, .024), ((s*.38, 0, .42), *end)], 4, "#5A6A9A", "#E8F0FF")
+    return m
+
+
+def bucket(m=None):
+    """A staved wooden pail with iron hoops, a rope handle and water in it. It stands on the ground."""
+    m = m or Model("bucket")
+    for k in range(12):
+        a, b = 2*math.pi*k/12, 2*math.pi*(k+1)/12
+        lo, hi = .13, .17
+        v = [(lo*math.cos(a), lo*math.sin(a), 0), (lo*math.cos(b), lo*math.sin(b), 0),
+             (hi*math.cos(b), hi*math.sin(b), .3), (hi*math.cos(a), hi*math.sin(a), .3),
+             (lo*.86*math.cos(a), lo*.86*math.sin(a), .02), (lo*.86*math.cos(b), lo*.86*math.sin(b), .02),
+             (hi*.88*math.cos(b), hi*.88*math.sin(b), .3), (hi*.88*math.cos(a), hi*.88*math.sin(a), .3)]
+        m.add(v, [(0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7), (0, 4, 5, 1)], "#6A3426" if k % 2 else "#7A4430", "#D08A52")
+    m.loft([((0, 0, 0), .13, .13), ((0, 0, .02), .13, .13)], 12, "#4A2430", "#8A5236")
+    for z, r in ((.06, .142), (.24, .166)):
+        m.ring((0, 0, z), r, .009, "#5A6A9A", 12)
+    m.sheet([(.14*math.cos(2*math.pi*k/12), .14*math.sin(2*math.pi*k/12), .25) for k in range(12)], "#2FB8D8", "#8AF0F0")
+    for s in (-1, 1):
+        m.ball((s*.168, 0, .29), .016, "#5A6A9A", sides=5)
+    m.limb([(-.168, 0, .29), (-.13, 0, .42), (0, 0, .47), (.13, 0, .42), (.168, 0, .29)], [.009]*5, "#C8A86A", "#F0DCA8", sides=4)
+    return m
+
+
+def axe(m=None):
+    """A woodcutter's axe with one broad bit."""
+    m = m or Model("axe")
+    m.limb([(0, 0, -.38), (.012, 0, 0), (0, 0, .42), (0, 0, .5)], [.026, .024, .026, .03], "#4A2430", "#B0683E")
+    v = [(-.05, -.03, .37), (-.05, .03, .37), (-.05, .03, .5), (-.05, -.03, .5),            # the poll, behind the haft
+         (.07, -.022, .385), (.07, .022, .385), (.07, .022, .49), (.07, -.022, .49),
+         (.2, -.004, .3), (.2, .004, .3), (.22, .004, .55), (.22, -.004, .55)]            # flaring to the edge
+    m.add(v, [(0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0),
+              (4, 8, 9, 5), (5, 9, 10, 6), (6, 10, 11, 7), (7, 11, 8, 4), (8, 11, 10, 9)], "#5A6A9A", "#E8F0FF")
+    m.sheet([(.19, 0, .29), (.235, 0, .42), (.225, 0, .56)], "#FFFFFF")                     # the bright edge
+    return m
+
+
+TOOLS = [hoe, sickle, hammer, bow, spear, trident, panpipes, lantern, watering_can, fishing_rod, plough, basket, shield,
+         scythe, pickaxe, bucket, axe]
+
+
+# -- equipment: arms and armor --------------------------------------------------
+# Weapons follow the tools: grip at the origin, business end up. Armor stands on
+# the ground, facing -Y like the people who wear it.
+BRONZE, BRASS, IRON, STEEL, LEATHER, HIDE = "#B8702A", "#FFE9A8", "#5A6A9A", "#E8F0FF", "#5A2A22", "#B86A3E"
+
+
+def plate(m, outline, thick, color, top=None, **kw):
+    """A flat plate cut to an outline of (x, z) points, for axe heads and fins."""
+    n = len(outline)
+    v = [(x, -thick/2, z) for x, z in outline] + [(x, thick/2, z) for x, z in outline]
+    f = [tuple(range(n)), tuple(range(2*n-1, n-1, -1))] + [(k, (k+1) % n, n+(k+1) % n, n+k) for k in range(n)]
+    m.add(v, f, color, top, **kw)
+
+
+def hilt(m, grip=.16, guard=.2, wrap=LEATHER, metal=(BRONZE, BRASS), jewel=None):
+    """Pommel, wrapped grip and crossguard. The blade starts at z = grip/2 + .03."""
+    m.ball((0, 0, -grip/2-.025), .032, *metal, sides=6)
+    m.tube((0, 0, -grip/2), (0, 0, grip/2), .02, .022, wrap, HIDE, sides=6)
+    m.box((0, 0, grip/2), (guard, .045, .03), *metal)
+    if jewel:
+        m.ball((0, -.03, grip/2+.015), .018, jewel, sides=5, glow=True)
+    return grip/2 + .03
+
+
+def blade(m, z, length, width, color=(BRONZE, BRASS), leaf=1.0, lean=0.0, thick=.014):
+    """A double-edged blade. `leaf` above 1 swells it toward the point; `lean` curves it forward."""
+    at = lambda t: (lean*t*t, 0, z + length*t)
+    m.loft([(at(0), width*.5, thick), (at(.3), width*.5*(1+(leaf-1)*.4), thick), (at(.62), width*.5*leaf, thick),
+            (at(.86), width*.36*leaf, thick*.8), (at(1), 0, 0)], 4, *color)
+
+
+def sword_xiphos(m=None):
+    """The short leaf-bladed sword every hoplite carries."""
+    m = m or Model("sword_xiphos")
+    blade(m, hilt(m), .56, .07, leaf=1.55)
+    return m
+
+
+def sword_kopis(m=None):
+    """A heavy forward-curving chopper, iron with a hooked grip."""
+    m = m or Model("sword_kopis")
+    z = hilt(m, guard=.1, metal=(IRON, STEEL))
+    m.limb([(0, 0, -.1), (.05, 0, -.14), (.09, 0, -.1)], [.024, .022, .012], IRON, STEEL, sides=5)   # hook that keeps it in the hand
+    blade(m, z, .6, .075, (IRON, STEEL), leaf=1.9, lean=.16)
+    return m
+
+
+def sword_of_the_sun(m=None):
+    """A long gilded blade with a channel of light: a gift, not a purchase."""
+    m = m or Model("sword_of_the_sun")
+    z = hilt(m, .2, .3, "#3A2A8A", (GOLD, "#FFF6C8"), jewel=EMBER)
+    m.ring((0, 0, z-.03), .07, .012, GOLD, 10, "y")
+    blade(m, z, .95, .075, (GOLD, "#FFFBE0"), leaf=1.1)
+    m.box((0, 0, z+.06), (.016, .022, .62), "#FFF2A0", glow=True)
+    return m
+
+
+def dagger(m=None):
+    m = m or Model("dagger")
+    blade(m, hilt(m, .11, .11), .24, .05, leaf=1.2)
+    return m
+
+
+def double_axe(m=None):
+    """The labrys: two crescent heads on one haft."""
+    m = m or Model("double_axe")
+    m.tube((0, 0, -.45), (0, 0, .78), .026, .022, "#4A2430", "#B0683E")
+    for s in (-1, 1):
+        plate(m, [(s*.02, .5), (s*.2, .44), (s*.31, .36), (s*.35, .6), (s*.31, .84), (s*.2, .76), (s*.02, .7)], .03, BRONZE, BRASS)
+        plate(m, [(s*.3, .37), (s*.355, .6), (s*.3, .83), (s*.34, .6)], .012, "#FFF6D8")           # the honed edge
+    m.ball((0, 0, .8), .04, GOLD, "#FFF6C8", sides=6)
+    m.ring((0, 0, .46), .034, .012, GOLD, 6)
+    return m
+
+
+def club(m=None):
+    """A knotted olive-wood club, for those who cannot afford bronze."""
+    m = m or Model("club")
+    m.limb([(0, 0, -.14), (0, 0, .1), (.01, 0, .4), (0, 0, .68), (0, 0, .78)], [.026, .03, .055, .085, .05], "#5A3020", "#C8905A", sides=7)
+    for k in range(6):
+        a = k*1.9
+        m.ball((.07*math.cos(a), .07*math.sin(a), .42+.055*k), .028, "#4A2618", "#A8683A", sides=5)
+    m.ring((0, 0, -.1), .03, .01, LEATHER, 6)
+    return m
+
+
+def javelin(m=None):
+    """Lighter than a spear and made to be thrown, with a leather throwing loop."""
+    m = m or Model("javelin")
+    m.tube((0, 0, -.7), (0, 0, .78), .015, .013, "#7A4A2A", "#E0A86A")
+    m.loft([((0, 0, .76), .018, .014), ((0, 0, .84), .042, .014), ((0, 0, 1.04), 0, 0)], 4, BRONZE, BRASS)
+    m.ring((0, .03, .02), .03, .006, LEATHER, 6, "x")
+    return m
+
+
+def arrow(m=None):
+    m = m or Model("arrow")
+    m.tube((0, 0, -.36), (0, 0, .36), .007, .007, "#8A5A32", "#E8C08A", sides=4)
+    m.loft([((0, 0, .35), .008, .008), ((0, 0, .38), .022, .008), ((0, 0, .46), 0, 0)], 4, IRON, STEEL)
+    for k in range(3):
+        a = k*2.094
+        m.sheet([(0, 0, -.2), (.045*math.cos(a), .045*math.sin(a), -.25), (.045*math.cos(a), .045*math.sin(a), -.35), (0, 0, -.36)], "#C8303A", "#FFB0A0")
+    return m
+
+
+def quiver(m=None):
+    """A leather quiver, six arrows showing. It hangs from the origin."""
+    m = m or Model("quiver")
+    m.loft([((0, 0, -.5), .04, .035), ((0, 0, -.46), .06, .05), ((0, 0, 0), .075, .06), ((0, 0, .02), .068, .054)], 8, LEATHER, HIDE)
+    for z in (-.4, -.04):
+        m.ring((0, 0, z), .07 if z > -.2 else .06, .01, GOLD, 8)
+    for k in range(6):
+        a = k*1.047
+        x, y = .035*math.cos(a), .03*math.sin(a)
+        m.tube((x, y, -.1), (x*1.3, y*1.3, .2), .006, .006, "#8A5A32", "#E8C08A", sides=4)
+        for j in range(2):
+            b = a + 1.57*j
+            m.sheet([(x*1.3, y*1.3, .08), (x*1.3+.035*math.cos(b), y*1.3+.035*math.sin(b), .1), (x*1.3+.035*math.cos(b), y*1.3+.035*math.sin(b), .19), (x*1.3, y*1.3, .2)],
+                    ("#C8303A", "#3A8AC8", "#F0F0F0")[k % 3], "#FFFFFF")
+    m.limb([(-.07, 0, -.02), (-.16, 0, .16), (-.1, 0, .34)], [.012, .012, .012], LEATHER, HIDE, sides=4)       # shoulder strap
+    return m
+
+
+def helmet(m=None):
+    """A Corinthian helmet with a horsehair crest."""
+    m = m or Model("helmet")
+    m.loft([((0, .01, 0), .125, .15), ((0, .01, .13), .135, .16), ((0, .02, .25), .1, .125), ((0, .02, .31), 0, 0)], 10, BRONZE, BRASS)
+    m.box((0, -.148, .1), (.2, .03, .045), INK)                       # the eye slit
+    m.box((0, -.16, .02), (.03, .03, .13), BRONZE, BRASS)             # nose guard
+    for s in (-1, 1):
+        m.box((s*.07, -.14, -.05), (.07, .04, .08), BRONZE, BRASS)    # cheek pieces
+    for k in range(10):
+        t = k/9
+        y = -.13 + .34*t
+        z = .245 + .075*math.sin(math.pi*min(1, t*1.25)) - .1*max(0, t-.8)/.2
+        m.box((0, y, z), (.036, .042, .12 + .05*math.sin(math.pi*t)), "#A8142E", "#FF7A5A")
+    m.box((0, .02, .3), (.024, .3, .03), GOLD)
+    return m
+
+
+def breastplate(m=None):
+    """A bronze cuirass shaped to the chest, with a gilded sun."""
+    m = m or Model("breastplate")
+    m.loft([((0, 0, .02), .15, .1), ((0, 0, 0), .17, .12), ((0, 0, .2), .2, .14), ((0, -.01, .38), .215, .15), ((0, 0, .47), .17, .11), ((0, 0, .5), .1, .08)],
+           10, BRONZE, BRASS)
+    m.ring((0, 0, .01), .17, .014, GOLD, 10)
+    for s in (-1, 1):
+        m.ball((s*.2, 0, .45), (.07, .08, .045), BRONZE, BRASS, sides=7)          # shoulder guards
+        m.ball((s*.085, -.135, .32), (.07, .03, .06), "#C8862E", BRASS, sides=7)  # the chest, as armorers flatter it
+    m.ball((0, -.15, .17), .032, GOLD, sides=6, glow=True)
+    for k in range(8):
+        a = k*.785
+        m.blade((0, -.15, .17), (.075*math.cos(a), -.15, .17+.075*math.sin(a)), .016, GOLD, "#FFF6C8")
+    for k in range(7):                                                                # leather strips at the hip
+        x = -.15 + .05*k
+        m.box((x, -.1+.02*abs(k-3)/3, -.14), (.042, .012, .15), LEATHER, HIDE)
+    return m
+
+
+def greaves(m=None):
+    """A pair of shin guards."""
+    m = m or Model("greaves")
+    for s in (-1, 1):
+        x = s*.1
+        m.loft([((x, 0, 0), .048, .055), ((x, -.005, .14), .06, .07), ((x, 0, .32), .048, .052), ((x, -.01, .4), .056, .045), ((x, -.015, .44), .03, .02)],
+               8, BRONZE, BRASS)
+        m.ring((x, 0, .02), .052, .008, GOLD, 8)
+        m.ball((x, -.062, .4), .016, GOLD, sides=5)
+    return m
+
+
+def winged_sandals(m=None):
+    """A pair of sandals with small wings at the heel. They do not stay put."""
+    m = m or Model("winged_sandals")
+    for s in (-1, 1):
+        x = s*.09
+        m.box((x, 0, 0), (.09, .25, .022), LEATHER, HIDE)
+        for y in (-.07, .0, .07):
+            m.ring((x, y, .03), .045, .007, GOLD, 6, "y")
+        m.tube((x, .1, .02), (x, .1, .16), .008, .008, GOLD, sides=4)
+        for k in range(3):
+            m.leaf((x+s*.03, .1, .06+.03*k), (x+s*(.17-.03*k), .2+.02*k, .15+.07*k), .07, "#FFFFFF", "#9AE8FF", lift=.3)
+        m.ball((x+s*.03, .1, .1), .014, CYAN, sides=5, glow=True)
+    return m
+
+
+EQUIPMENT = [sword_xiphos, sword_kopis, sword_of_the_sun, dagger, double_axe, club, javelin, arrow, quiver,
+             helmet, breastplate, greaves, winged_sandals]
+
+
+def equipment():
+    return [e() for e in EQUIPMENT]
 
 
 # -- characters ---------------------------------------------------------------
