@@ -139,9 +139,14 @@ impl Hunt {
             };
             let mut want = (0., 0.);
             if let Some((to, near)) = goal {
-                if foe.think == 0 || (foe.step.0 - here.0).hypot(foe.step.1 - here.1) < 0.15 {
-                    foe.step = atlas::toward(field, here, to, near).unwrap_or(here);
-                    foe.think = HZ / 3;
+                // Each step is planned from the end of the last, so the way round an
+                // obstacle cannot flip back and forth. It starts afresh from where it
+                // stands after a blow, or two seconds without arriving.
+                let arrived = (foe.step.0 - here.0).hypot(foe.step.1 - here.1) < 0.15;
+                if foe.think == 0 || arrived {
+                    let from = if arrived { foe.step } else { here };
+                    foe.step = atlas::toward(field, from, to, near).unwrap_or(here);
+                    foe.think = 2 * HZ;
                 }
                 foe.think -= 1;
                 let (dx, dz) = (foe.step.0 - here.0, foe.step.1 - here.1);

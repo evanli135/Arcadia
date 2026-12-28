@@ -219,9 +219,14 @@ impl Raid {
         let (_, speed, _) = beast.kind.nature();
         let mut want = (0., 0.);
         if let Some((to, near)) = goal {
-            if beast.think == 0 || (beast.step.0 - here.0).hypot(beast.step.1 - here.1) < 0.15 {
-                beast.step = atlas::toward(field, here, to, near).unwrap_or(here);
-                beast.think = HZ / 2;
+            // Each step is planned from the end of the last, so the way round an
+            // obstacle cannot flip back and forth. It starts afresh from where it
+            // stands after a blow, or two seconds without arriving.
+            let arrived = (beast.step.0 - here.0).hypot(beast.step.1 - here.1) < 0.15;
+            if beast.think == 0 || arrived {
+                let from = if arrived { beast.step } else { here };
+                beast.step = atlas::toward(field, from, to, near).unwrap_or(here);
+                beast.think = 2 * HZ;
             }
             beast.think -= 1;
             let (dx, dz) = (beast.step.0 - here.0, beast.step.1 - here.1);
