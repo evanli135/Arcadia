@@ -14,7 +14,17 @@ Once the first seed is in the ground, a monster comes to Onkeion every 75 second
 
 The east gate can be shut from the post just inside it. A shut gate holds the wolf or the boar for twenty seconds before it breaks, and a broken gate costs three drachmae to mend. The crab does not use the gate. You cannot take the east road while the gate is shut.
 
-The second act begins once you have driven a monster off: Demeter sends you down the south road to the Sunless Garden, where her veiled daughter gives you one undying seed. Sow it, guard the village for the fifty seconds it takes to ripen, reap it and bring it to Demeter. That ends the story and the raids. The other gods, one in each region, give a few drachmae the first time you speak with them.
+The second act begins once you have driven a monster off. Demeter first asks you to win the favor of the five gods who hold the country around Onkeion, one trial in each outlying region:
+
+| Region | God | Trial |
+|---|---|---|
+| Black Crag | Hephaestus | He lends a pick. Mine three lumps of ore by the forge and he makes a sword whose blows count for three |
+| Ladon Waters | Poseidon | Beat the giant crab on the bank |
+| Silverwood | Artemis | Beat Lycaon in his den |
+| Singing Hills | Pan | Beat the Erymanthian boar |
+| Red Fallow | Ares | Beat three Stymphalian birds |
+
+These foes keep their ground until you come within about eleven meters, then chase you, and are tougher than the ones that raid the village. Each trial pays ten drachmae. With all five done, Demeter sends you down the south road to the Sunless Garden, where her veiled daughter gives you one undying seed. Sow it, guard the village for the fifty seconds it takes to ripen, reap it and bring it to Demeter. That ends the story and the raids. The other gods, one in each region, give a few drachmae the first time you speak with them.
 
 Progress is written to `arcadia.save` in the folder the game is run from. Start over with `./hill run -- --new`.
  Arrow keys also look around. Use `./hill run --release` for smoother rendering. Run `./hill run -- --preview` to save the opening view to onkeion.png and exit.

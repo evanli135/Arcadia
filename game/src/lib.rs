@@ -76,6 +76,7 @@ pub mod atlas;
 pub mod ladon;
 pub mod raid;
 pub mod tale;
+pub mod trial;
 pub mod walk;
 
 pub mod homestead;

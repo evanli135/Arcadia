@@ -18,6 +18,8 @@ pub enum Kind {
     Wolf,
     Boar,
     Crab,
+    /// A Stymphalian bird. It does not raid Onkeion; it is met in the Red Fallow.
+    Bird,
 }
 
 impl Kind {
@@ -27,6 +29,7 @@ impl Kind {
             Kind::Wolf => (3, 2.9, 6),
             Kind::Boar => (5, 2.4, 10),
             Kind::Crab => (7, 1.7, 15),
+            Kind::Bird => (4, 3.3, 0),
         }
     }
     /// The crab comes out of the river. The others come through the gate.

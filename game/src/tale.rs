@@ -7,6 +7,7 @@
 //! The script is the `say` function: one entry for each thing that can be
 //! said. Everything else here only decides which entry is due.
 use crate::atlas;
+use crate::trial::{TRIALS, Trial};
 
 /// Ticks from sowing to ripe barley, at the physics rate. The undying wheat
 /// takes twice as long.
@@ -22,6 +23,10 @@ pub const SWORD_COST: u32 = 20;
 /// What it costs to mend a broken gate, and what a god gives on first meeting.
 pub const MEND_COST: u32 = 3;
 pub const FAVOR: u32 = 5;
+/// Lumps of ore at the Black Crag, all of which the forged sword needs, and
+/// what a god pays for a trial done.
+pub const ORE: u32 = 3;
+pub const THANKS: u32 = 10;
 /// How long a spoken line stays up, in ticks.
 const HEARD: u32 = 9 * hill_engine::PHYSICS_HZ;
 
@@ -67,6 +72,8 @@ pub enum Chapter {
     Returning,
     /// The first harvest is sold. The village still has to be kept safe.
     Settled,
+    /// Earning the favor of the five gods of the outlying regions.
+    Trials,
     /// Sent south for the undying seed.
     Errand,
     Golden,
@@ -77,7 +84,7 @@ pub enum Chapter {
     Peace,
 }
 
-const CHAPTERS: [Chapter; 13] = [
+const CHAPTERS: [Chapter; 14] = [
     Chapter::Arrival,
     Chapter::Sowing,
     Chapter::Waiting,
@@ -85,6 +92,7 @@ const CHAPTERS: [Chapter; 13] = [
     Chapter::Carrying,
     Chapter::Returning,
     Chapter::Settled,
+    Chapter::Trials,
     Chapter::Errand,
     Chapter::Golden,
     Chapter::Tending,
@@ -146,6 +154,8 @@ pub enum Deed {
     Reap(usize),
     /// Shut, open or mend the east gate.
     Gate,
+    /// Break a lump of ore out of the Black Crag.
+    Mine(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -197,9 +207,23 @@ pub enum Cue {
     Pan,
     Hephaestus,
     Ares,
+    Trials,
+    TrialsAgain,
+    HephPick,
+    HephWait,
+    HephForged,
+    Ore,
+    PoseidonThanks,
+    ArtemisThanks,
+    PanThanks,
+    AresThanks,
+    WonRiver,
+    WonWoods,
+    WonHills,
+    WonFallow,
 }
 
-pub const CUES: [Cue; 40] = {
+pub const CUES: [Cue; 54] = {
     use Cue::*;
     [
         Welcome,
@@ -242,6 +266,20 @@ pub const CUES: [Cue; 40] = {
         Pan,
         Hephaestus,
         Ares,
+        Trials,
+        TrialsAgain,
+        HephPick,
+        HephWait,
+        HephForged,
+        Ore,
+        PoseidonThanks,
+        ArtemisThanks,
+        PanThanks,
+        AresThanks,
+        WonRiver,
+        WonWoods,
+        WonHills,
+        WonFallow,
     ]
 };
 
@@ -360,23 +398,76 @@ pub fn say(cue: Cue) -> Line {
         ),
         Poseidon => (
             "Poseidon",
-            "The Ladon is mine and so are its horses. Your goddess and I have an old quarrel. Her farmer I have no quarrel with. Here.",
+            "The Ladon is mine and so are its horses. A crab has come up it and scattered the frogs and the mice, who were at war and happy. Send it back down and I will speak for you.",
+        ),
+        PoseidonThanks => (
+            "Poseidon",
+            "The river is quiet and the little armies are at each other again. You have my word with your goddess.",
         ),
         Artemis => (
             "Artemis",
-            "I was raised in these woods and I count every deer. Take what the fields give you and leave the hind alone. This is for keeping wolves off the villagers.",
+            "I count every deer in these woods and I am short by three. Lycaon dens past the altar. He was a king. Do not expect him to run at the first blow.",
+        ),
+        ArtemisThanks => (
+            "Artemis",
+            "The count is right again. Take what the fields give you and leave the hind alone, and we are friends.",
         ),
         Pan => (
             "Pan",
-            "Arcadia was mine before there were farms in it. I do not mind farms. They bring goats. A coin for a neighbor.",
+            "Arcadia was mine before there were farms in it. I do not mind farms. I mind that boar. It is among my flocks on the high pasture. See to it, neighbor.",
+        ),
+        PanThanks => (
+            "Pan",
+            "Listen. Sheep, and nothing else. I will pipe for your barley.",
         ),
         Hephaestus => (
             "Hephaestus",
-            "They threw me off a mountain and I landed on my feet, more or less. Bronze from this forge holds an edge. Something toward a sword.",
+            "Good bronze. Mind the edge. It will not need doing twice.",
         ),
+        HephPick => (
+            "Hephaestus",
+            "They threw me off a mountain and I landed on my feet, more or less. Take this pick. There are three good lumps of ore in the rock by the forge. Bring them and I will make you something.",
+        ),
+        HephWait => (
+            "Hephaestus",
+            "Three lumps. The red veins, by the forge. I can wait. The fire cannot.",
+        ),
+        HephForged => (
+            "Hephaestus",
+            "There. Folded bronze, and a channel for the light. Each blow counts for three. Tell your goddess the smith sends it.",
+        ),
+        Ore => ("", "A lump of red ore comes free."),
         Ares => (
             "Ares",
-            "A farmer who hits things with a sickle. I have seen worse soldiers. Buy something sharper.",
+            "A farmer who hits things. I have seen worse soldiers. The birds of Stymphalos roost in my country and shed bronze on my men. Three of them. Show me.",
+        ),
+        AresThanks => (
+            "Ares",
+            "Three birds, one farmer. I will say so, loudly, where your goddess can hear.",
+        ),
+        Trials => (
+            "Demeter",
+            "You have fed them and kept them. Now the others must agree that Onkeion stands. Five gods hold the country around us: the smith, the sea lord, the huntress, the goat god and the god of war. Do what each asks.",
+        ),
+        TrialsAgain => (
+            "Demeter",
+            "Not all five yet. The smith is north. Poseidon is west and Ares beyond him. Artemis is north of the Vale and Pan south of it.",
+        ),
+        WonRiver => (
+            "",
+            "The crab slides back into the Ladon. Poseidon will have seen.",
+        ),
+        WonWoods => (
+            "",
+            "Lycaon limps off into the dark between the trees. Artemis will know by morning.",
+        ),
+        WonHills => (
+            "",
+            "The boar crashes away downhill. The flocks close up behind it. Pan will be pleased.",
+        ),
+        WonFallow => (
+            "",
+            "The last bird falls in a clatter of bronze. Ares is already watching.",
         ),
     };
     Line { speaker, words }
@@ -392,6 +483,14 @@ pub struct Tale {
     pub driven: u32,
     /// Which of the other gods have given their favor, one bit each.
     met: u32,
+    /// Which trials are done, one bit each.
+    trials: u32,
+    pub pickaxe: bool,
+    pub ore: u32,
+    /// Which lumps of ore are gone, one bit each.
+    mined: u32,
+    /// Hephaestus's sword, which makes each blow count for three.
+    pub forged: bool,
     /// The line being spoken and the ticks it has left.
     spoken: Option<(Cue, u32)>,
     seen_vale: bool,
@@ -400,8 +499,8 @@ pub struct Tale {
 
 impl Tale {
     /// What to do next, for the corner of the screen.
-    pub fn goal(&self) -> &'static str {
-        match self.chapter {
+    pub fn goal(&self) -> String {
+        let fixed = match self.chapter {
             Chapter::Arrival => "Speak with Demeter at her temple, north up the road",
             Chapter::Sowing => "Sow the plots south of the road",
             Chapter::Waiting => "Wait for the barley to ripen",
@@ -412,6 +511,27 @@ impl Tale {
                 "Drive off a monster. Keep farming until one comes"
             }
             Chapter::Settled => "Speak with Demeter",
+            Chapter::Trials if self.trials_done() == TRIALS.len() => {
+                "All five gods speak for you. Return to Demeter"
+            }
+            Chapter::Trials => {
+                let left: Vec<&str> = TRIALS
+                    .iter()
+                    .filter(|t| !self.has(**t))
+                    .map(|t| match t {
+                        Trial::Forge => "Hephaestus",
+                        Trial::River => "Poseidon",
+                        Trial::Woods => "Artemis",
+                        Trial::Hills => "Pan",
+                        Trial::Fallow => "Ares",
+                    })
+                    .collect();
+                return format!(
+                    "Win the favor of the gods, {} of 5. Still to ask: {}",
+                    self.trials_done(),
+                    left.join(", ")
+                );
+            }
             Chapter::Errand => {
                 "Take the south road to the Sunless Garden and find the veiled daughter"
             }
@@ -420,7 +540,33 @@ impl Tale {
             Chapter::Gleaning => "Reap the undying wheat",
             Chapter::Offering => "Bring the ambrosial wheat to Demeter",
             Chapter::Peace => "The story is told. Onkeion is yours",
+        };
+        fixed.to_string()
+    }
+    pub fn has(&self, trial: Trial) -> bool {
+        self.trials & (1 << trial as u32) != 0
+    }
+    pub fn trials_done(&self) -> usize {
+        TRIALS.iter().filter(|t| self.has(**t)).count()
+    }
+    /// True while the lump of ore numbered `i` is still in the rock.
+    pub fn ore_left(&self, i: usize) -> bool {
+        self.mined & (1 << i) == 0
+    }
+    /// A trial is done. The god pays, and it counts toward the five.
+    pub fn won(&mut self, trial: Trial) {
+        if self.has(trial) {
+            return;
         }
+        self.trials |= 1 << trial as u32;
+        self.purse.drachmae += THANKS;
+        self.speak(match trial {
+            Trial::Forge => Cue::HephForged,
+            Trial::River => Cue::WonRiver,
+            Trial::Woods => Cue::WonWoods,
+            Trial::Hills => Cue::WonHills,
+            Trial::Fallow => Cue::WonFallow,
+        });
     }
     pub fn line(&self) -> Option<Line> {
         self.spoken.map(|(cue, _)| say(cue))
@@ -434,7 +580,13 @@ impl Tale {
     }
     /// How many blows one swing counts for.
     pub fn blows(&self) -> u32 {
-        if self.purse.sword { 2 } else { 1 }
+        if self.forged {
+            3
+        } else if self.purse.sword {
+            2
+        } else {
+            1
+        }
     }
     /// A monster has been driven off, and the village pays.
     pub fn drove(&mut self, bounty: u32) {
@@ -463,7 +615,7 @@ impl Tale {
             .collect();
         let p = self.purse;
         format!(
-            "arcadia 2\nchapter {}\npurse {} {} {}\nflags {} {} {} {} {}\ngate {}\nmet {}\ndriven {}\nplots {}\n",
+            "arcadia 3\nchapter {}\npurse {} {} {}\nflags {} {} {} {} {}\ngate {}\nmet {}\ndriven {}\ntrials {} {} {} {} {}\nplots {}\n",
             CHAPTERS
                 .iter()
                 .position(|c| *c == self.chapter)
@@ -479,6 +631,11 @@ impl Tale {
             self.gate as u8,
             self.met,
             self.driven,
+            self.trials,
+            self.pickaxe as u8,
+            self.ore,
+            self.mined,
+            self.forged as u8,
             plots.join(" ")
         )
     }
@@ -487,7 +644,7 @@ impl Tale {
     /// starts the story over instead of half of it.
     pub fn load(text: &str) -> Option<Self> {
         let mut lines = text.lines();
-        if lines.next()? != "arcadia 2" {
+        if lines.next()? != "arcadia 3" {
             return None;
         }
         let mut words = |key: &str, count: usize| -> Option<Vec<&str>> {
@@ -512,6 +669,10 @@ impl Tale {
         };
         let met = numbers("met", 1)?[0];
         let driven = numbers("driven", 1)?[0];
+        let trials = numbers("trials", 5)?;
+        if trials[1] > 1 || trials[4] > 1 || trials[2] > ORE {
+            return None;
+        }
         let mut plots = [Plot::Bare; PLOTS];
         for (plot, word) in plots.iter_mut().zip(words("plots", PLOTS)?) {
             let age = |w: &str, most: u32| w.parse::<u32>().ok().filter(|a| *a < most);
@@ -537,6 +698,11 @@ impl Tale {
             gate,
             driven,
             met,
+            trials: trials[0],
+            pickaxe: trials[1] == 1,
+            ore: trials[2],
+            mined: trials[3],
+            forged: trials[4] == 1,
             spoken: None,
             seen_vale: flags[3] == 1,
             seen_town: flags[4] == 1,
@@ -627,6 +793,8 @@ impl Tale {
                 fixed("Buy barley seed from Ploutos")
             }
             Deed::Greet(who) => Some(format!("Speak with {}", who.name())),
+            Deed::Mine(i) if self.pickaxe && self.ore_left(i) => fixed("Mine the ore"),
+            Deed::Mine(_) => None,
             Deed::Sow(i) if self.plots[i] != Plot::Bare => None,
             Deed::Sow(_) if self.purse.golden_seed => fixed("Sow the undying seed"),
             Deed::Sow(_) if self.purse.seeds > 0 => fixed("Sow barley"),
@@ -664,6 +832,11 @@ impl Tale {
                 }
                 Chapter::Settled if self.driven == 0 => Cue::KeepThemSafe,
                 Chapter::Settled => {
+                    self.chapter = Chapter::Trials;
+                    Cue::Trials
+                }
+                Chapter::Trials if self.trials_done() < TRIALS.len() => Cue::TrialsAgain,
+                Chapter::Trials => {
                     self.chapter = Chapter::Errand;
                     Cue::Errand
                 }
@@ -721,11 +894,27 @@ impl Tale {
                 }
                 match who {
                     Who::Persephone => Cue::Persephone,
+                    Who::Poseidon if self.has(Trial::River) => Cue::PoseidonThanks,
                     Who::Poseidon => Cue::Poseidon,
+                    Who::Artemis if self.has(Trial::Woods) => Cue::ArtemisThanks,
                     Who::Artemis => Cue::Artemis,
+                    Who::Pan if self.has(Trial::Hills) => Cue::PanThanks,
                     Who::Pan => Cue::Pan,
-                    Who::Hephaestus => Cue::Hephaestus,
-                    _ => Cue::Ares,
+                    Who::Ares if self.has(Trial::Fallow) => Cue::AresThanks,
+                    Who::Ares => Cue::Ares,
+                    // The smith lends a pick, waits for ore, then forges.
+                    _ if self.forged => Cue::Hephaestus,
+                    _ if !self.pickaxe => {
+                        self.pickaxe = true;
+                        Cue::HephPick
+                    }
+                    _ if self.ore < ORE => Cue::HephWait,
+                    _ => {
+                        self.ore = 0;
+                        self.forged = true;
+                        self.won(Trial::Forge);
+                        Cue::HephForged
+                    }
                 }
             }
             Deed::Sow(i) if self.purse.golden_seed => {
@@ -761,6 +950,11 @@ impl Tale {
                 }
                 self.chapter = Chapter::Carrying;
                 Cue::Reaped
+            }
+            Deed::Mine(i) => {
+                self.mined |= 1 << i;
+                self.ore += 1;
+                Cue::Ore
             }
             Deed::Gate => match self.gate {
                 Gate::Open => {
@@ -867,6 +1061,9 @@ mod tests {
         t.plots[1] = Plot::Ripe;
         t.purse.drachmae = 41;
         t.purse.sword = true;
+        t.won(Trial::Hills);
+        t.act(Deed::Greet(Who::Hephaestus));
+        t.act(Deed::Mine(1));
         t.arrive("asphodel_vale");
         let saved = t.save();
         let back = Tale::load(&saved).expect("reads its own save");
@@ -876,9 +1073,11 @@ mod tests {
             (t.chapter, t.purse, t.plots)
         );
         assert_eq!(back.line(), None);
+        assert!(back.has(Trial::Hills) && back.pickaxe && back.ore == 1 && !back.ore_left(1));
         for bad in [
             "",
             "arcadia 2\n",
+            "arcadia 9\n",
             &saved.replace("plots", "plot"),
             &saved.replace("chapter 1", "chapter 99"),
             &saved[..saved.len() - 9],
@@ -928,6 +1127,30 @@ mod tests {
         assert_eq!(t.act(Deed::Greet(Who::Daughter)), Some(Cue::VeiledSilent));
         t.drove(6);
         assert_eq!((t.driven, t.purse.drachmae), (1, 6));
+        assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::Trials));
+        assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::TrialsAgain));
+        assert!(t.goal().starts_with("Win the favor of the gods, 0 of 5"));
+        // The veiled daughter gives nothing until all five have spoken.
+        assert_eq!(t.act(Deed::Greet(Who::Daughter)), Some(Cue::VeiledSilent));
+        for trial in [Trial::River, Trial::Woods, Trial::Hills, Trial::Fallow] {
+            t.won(trial);
+            t.won(trial);
+        }
+        assert_eq!((t.trials_done(), t.purse.drachmae), (4, 6 + 4 * THANKS));
+        assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::TrialsAgain));
+        // The fifth is the smith's: a pick, three lumps of ore, a sword.
+        assert_eq!(t.offer(Deed::Mine(0)), None);
+        assert_eq!(t.act(Deed::Greet(Who::Hephaestus)), Some(Cue::HephPick));
+        assert_eq!(t.act(Deed::Greet(Who::Hephaestus)), Some(Cue::HephWait));
+        for i in 0..ORE as usize {
+            assert_eq!(t.act(Deed::Mine(i)), Some(Cue::Ore));
+            assert_eq!(t.offer(Deed::Mine(i)), None);
+        }
+        assert_eq!(t.blows(), 1);
+        assert_eq!(t.act(Deed::Greet(Who::Hephaestus)), Some(Cue::HephForged));
+        assert_eq!((t.blows(), t.trials_done()), (3, 5));
+        assert_eq!(t.act(Deed::Greet(Who::Hephaestus)), Some(Cue::Hephaestus));
+        assert_eq!(t.goal(), "All five gods speak for you. Return to Demeter");
         assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::Errand));
         assert_eq!(t.act(Deed::Greet(Who::Daughter)), Some(Cue::Veiled));
         assert!(t.purse.golden_seed);
@@ -978,7 +1201,6 @@ mod tests {
             (Who::Poseidon, Cue::Poseidon),
             (Who::Artemis, Cue::Artemis),
             (Who::Pan, Cue::Pan),
-            (Who::Hephaestus, Cue::Hephaestus),
             (Who::Ares, Cue::Ares),
         ] {
             let before = t.purse.drachmae;

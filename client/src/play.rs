@@ -7,6 +7,7 @@ use crate::scene::Scene;
 use hill_game::atlas::{self, Side};
 use hill_game::raid::{Event, Kind, Raid};
 use hill_game::tale::{Chapter, Cue, Deed, GOLDEN_GROWTH, GROWTH, Gate, PLOTS, Plot, Tale, Who};
+use hill_game::trial::{Hunt, Trial};
 use hill_game::walk::{Field, Walker};
 use macroquad::prelude::*;
 
@@ -47,12 +48,16 @@ struct Props {
     movers: Vec<usize>,
     /// The wolf, the boar and the crab, each standing at the origin.
     beasts: Vec<(Batch, Batch)>,
+    /// The lumps of ore at the Black Crag, one batch each.
+    ore: Vec<Batch>,
 }
 
 #[derive(Default)]
 pub struct Play {
     pub tale: Tale,
     pub raid: Raid,
+    /// The trial of the place the player is in, while its foes still stand.
+    hunt: Option<(Trial, Hunt)>,
     props: Props,
     /// Ticks since the story ended in this sitting, for the closing words.
     ended: Option<u32>,
@@ -100,11 +105,85 @@ fn dry_near(field: &Field, want: (f32, f32), floor: f32) -> (f32, f32) {
     best.0
 }
 
+/// Where a place's trial foes keep their ground.
+fn lairs(name: &str, field: &Field) -> Vec<(f32, f32)> {
+    let spawn = field.spawn();
+    // Meters east and south of where the road comes in.
+    let (offsets, floor): (&[(f32, f32)], f32) = match name {
+        // The Ladon's road comes in through shallows 0.9 m down. The crab
+        // keeps to a bank.
+        "ladon_waters" => (&[(9., -16.)], field.ground(spawn.0, spawn.1) + 1.0),
+        "silverwood" => (&[(6., -15.)], f32::NEG_INFINITY),
+        "singing_hills" => (&[(-9., -17.)], f32::NEG_INFINITY),
+        "red_fallow" => (&[(-6., -12.), (5., -15.), (1., -20.)], f32::NEG_INFINITY),
+        _ => (&[], 0.),
+    };
+    offsets
+        .iter()
+        .map(|o| dry_near(field, (spawn.0 + o.0, spawn.1 + o.1), floor))
+        .collect()
+}
+
+/// Where the three lumps of ore sit: around the smith, or the spawn without him.
+fn lodes(field: &Field, smith: Option<(f32, f32)>) -> Vec<(f32, f32)> {
+    let c = smith.unwrap_or(field.spawn());
+    [(4.5, 1.5), (-4., 3.), (1., 6.)]
+        .iter()
+        .map(|o| open_near(field, (c.0 + o.0, c.1 + o.1)))
+        .collect()
+}
+
 impl Play {
     /// Call on entering a place: builds what the story adds there.
     pub fn enter(&mut self, scene: &mut Scene) {
         let mut props = Props::default();
         let ground = |f: &Field, (x, z): (f32, f32)| vec3(x, f.ground(x, z), z);
+        // The monsters, in the order of `Kind`.
+        let models = [
+            model!("mythical_creatures/lycaon_wolf"),
+            model!("mythical_creatures/erymanthian_boar"),
+            model!("mythical_creatures/giant_crab"),
+            model!("mythical_creatures/stymphalian_bird"),
+        ];
+        props.beasts = models
+            .map(|file| {
+                let (mut lit, mut glow) = (Batch::default(), Batch::default());
+                stand(&mut lit, &mut glow, file, Vec3::ZERO, 0., scene);
+                (lit, glow)
+            })
+            .into();
+        // A trial's foes stand until they are beaten, and then are gone.
+        let trial = Trial::of(&scene.name);
+        self.hunt = trial.filter(|t| !self.tale.has(*t)).and_then(|t| {
+            let (kind, _, extra) = t.foes()?;
+            Some((t, Hunt::new(kind, &lairs(&scene.name, &scene.field), extra)))
+        });
+        if trial == Some(Trial::Forge) {
+            let smith = scene
+                .people
+                .iter()
+                .find(|p| p.0 == "god_hephaestus")
+                .map(|p| (p.1.x, p.1.z));
+            for (i, at) in lodes(&scene.field, smith).into_iter().enumerate() {
+                let foot = ground(&scene.field, at);
+                let mut lump = Batch::default();
+                lump.block(foot + vec3(0., 0.3, 0.), vec3(0.9, 0.6, 0.8), 0x6a5a6a);
+                lump.block(foot + vec3(0.12, 0.62, 0.05), vec3(0.5, 0.3, 0.5), 0x7a6878);
+                lump.block(
+                    foot + vec3(-0.2, 0.42, 0.36),
+                    vec3(0.3, 0.22, 0.12),
+                    0xe0582e,
+                );
+                lump.block(foot + vec3(0.2, 0.7, 0.2), vec3(0.22, 0.18, 0.16), 0xff8a3c);
+                lump.block(
+                    foot + vec3(0.3, 0.3, -0.36),
+                    vec3(0.24, 0.2, 0.12),
+                    0xe0582e,
+                );
+                props.ore.push(lump);
+                props.spots.push((Deed::Mine(i), at, 1.9));
+            }
+        }
         match scene.name.as_str() {
             "onkeion" => {
                 props
@@ -128,18 +207,6 @@ impl Play {
                         props.movers.push(i);
                     }
                 }
-                let models = [
-                    model!("mythical_creatures/lycaon_wolf"),
-                    model!("mythical_creatures/erymanthian_boar"),
-                    model!("mythical_creatures/giant_crab"),
-                ];
-                props.beasts = models
-                    .map(|file| {
-                        let (mut lit, mut glow) = (Batch::default(), Batch::default());
-                        stand(&mut lit, &mut glow, file, Vec3::ZERO, 0., scene);
-                        (lit, glow)
-                    })
-                    .into();
                 for (i, &at) in PLOT_AT.iter().enumerate() {
                     props.spots.push((Deed::Sow(i), at, PLOT_REACH));
                     props.spots.push((Deed::Reap(i), at, PLOT_REACH));
@@ -201,12 +268,11 @@ impl Play {
                     .push((Deed::Greet(who), (at.x, at.z), TALK_REACH + 1.));
             }
         }
-        // Creatures of each place, set down near where the road comes in.
+        // The armies of the Ladon, set down near where the road comes in.
         // Each is (model, meters east and south of the spawn, degrees turned).
         type Dweller = (&'static [u8], f32, f32, f32);
         let frog = model!("mythical_creatures/frog_warrior");
         let mouse = model!("mythical_creatures/mouse_warrior");
-        let bird = model!("mythical_creatures/stymphalian_bird");
         let dwellers: Vec<Dweller> = match scene.name.as_str() {
             // The frogs and the mice face each other across the bank.
             "ladon_waters" => vec![
@@ -216,19 +282,6 @@ impl Play {
                 (mouse, 3.5, -5., -90.),
                 (mouse, 4.5, -7., -90.),
                 (mouse, 3.5, -9., -90.),
-                (model!("mythical_creatures/giant_crab"), 9., -16., -30.),
-            ],
-            "silverwood" => vec![(model!("mythical_creatures/lycaon_wolf"), 6., -15., -20.)],
-            "singing_hills" => vec![(
-                model!("mythical_creatures/erymanthian_boar"),
-                -9.,
-                -17.,
-                30.,
-            )],
-            "red_fallow" => vec![
-                (bird, -6., -12., 25.),
-                (bird, 5., -15., -20.),
-                (bird, 1., -20., 0.),
             ],
             _ => vec![],
         };
@@ -264,6 +317,9 @@ impl Play {
         if let Some(ticks) = &mut self.ended {
             *ticks += 1;
         }
+        if let Some((_, hunt)) = &mut self.hunt {
+            hunt.tick(&scene.field, p);
+        }
         let early = matches!(self.tale.chapter, Chapter::Arrival | Chapter::Sowing);
         if !scene.home || early {
             return;
@@ -281,7 +337,7 @@ impl Play {
                 Some(Event::Came(kind)) => self.tale.tell(match kind {
                     Kind::Wolf => Cue::Wolf,
                     Kind::Boar => Cue::Boar,
-                    Kind::Crab => Cue::Crab,
+                    Kind::Crab | Kind::Bird => Cue::Crab,
                 }),
                 Some(Event::Took(_)) => self.tale.tell(Cue::Taken),
                 Some(Event::Fed) => self.tale.tell(Cue::Fed),
@@ -302,32 +358,46 @@ impl Play {
 
     /// The player swings at whatever is in front of them.
     pub fn strike(&mut self, p: &Walker, facing: (f32, f32)) {
+        if let Some((trial, hunt)) = &mut self.hunt
+            && hunt.strike(p, facing, self.tale.blows())
+        {
+            self.tale.won(*trial);
+        }
         if let Some(Event::Driven(kind)) = self.raid.strike(p, facing, self.tale.blows()) {
             self.tale.drove(kind.nature().2);
         }
     }
 
     /// Draws the beast, which is not in the baked shadows, at full brightness.
+    /// Draws whatever monsters are about: the raider at home, a trial's foes
+    /// elsewhere.
     pub fn draw_beast(&self, scene: &Scene) {
-        let (Some(b), true) = (self.raid.beast, scene.home) else {
-            return;
-        };
-        let Some((lit, glow)) = self.props.beasts.get(b.kind as usize) else {
+        if let (Some(b), true) = (self.raid.beast, scene.home) {
+            // While it batters the gate it is shown outside the doors, facing in.
+            let outside = matches!(b.mood, hill_game::raid::Mood::Battering(_));
+            let (x, facing) = if outside {
+                (
+                    crate::onkeion::gate::EAST + 1.4,
+                    -std::f32::consts::FRAC_PI_2,
+                )
+            } else {
+                (b.x, b.facing)
+            };
+            self.draw_one(scene, b.kind, (x, b.z), facing, b.stung);
+        }
+        if let Some((_, hunt)) = &self.hunt {
+            for f in hunt.foes.iter().filter(|f| !f.gone) {
+                self.draw_one(scene, f.kind, (f.x, f.z), f.facing, f.stung);
+            }
+        }
+    }
+    fn draw_one(&self, scene: &Scene, kind: Kind, (x, z): (f32, f32), facing: f32, stung: u32) {
+        let Some((lit, glow)) = self.props.beasts.get(kind as usize) else {
             return;
         };
         // It rears back for a moment when struck.
-        let flinch = (1. - b.stung as f32 / 14.).max(0.) * -0.35;
-        // While it batters the gate it is shown outside the doors, facing in.
-        let outside = matches!(b.mood, hill_game::raid::Mood::Battering(_));
-        let (x, facing) = if outside {
-            (
-                crate::onkeion::gate::EAST + 1.4,
-                -std::f32::consts::FRAC_PI_2,
-            )
-        } else {
-            (b.x, b.facing)
-        };
-        let at = vec3(x, scene.field.ground(x, b.z), b.z);
+        let flinch = (1. - stung as f32 / 14.).max(0.) * -0.35;
+        let at = vec3(x, scene.field.ground(x, z), z);
         let gl = unsafe { get_internal_gl().quad_gl };
         gl.push_model_matrix(
             Mat4::from_translation(at)
@@ -375,6 +445,11 @@ impl Play {
                 Plot::GoldenRipe => stages[5].draw(),
             }
         }
+        for (i, lump) in self.props.ore.iter().enumerate() {
+            if self.tale.ore_left(i) {
+                lump.draw();
+            }
+        }
         if let Some(doors) = self.props.doors.get(self.tale.gate as usize) {
             doors.draw();
         }
@@ -382,6 +457,7 @@ impl Play {
 
     /// The goal, the purse and whatever is being said, over the picture.
     pub fn overlay(&self) {
+        let goal = self.tale.goal();
         let panel = Color::new(0.1, 0.08, 0.12, 0.72);
         let purse = self.tale.purse;
         let purse = format!(
@@ -389,7 +465,12 @@ impl Play {
             purse.seeds,
             purse.sheaves,
             purse.drachmae,
-            if purse.sword { "    Sword" } else { "" },
+            match (self.tale.forged, purse.sword) {
+                (true, _) => "    Forged sword",
+                (_, true) => "    Sword",
+                _ if self.tale.pickaxe => "    Pick",
+                _ => "",
+            },
             if purse.golden_seed {
                 "    Undying seed"
             } else {
@@ -419,11 +500,11 @@ impl Play {
             draw_text(title, cx - wide * 0.5, y, 64., Color::from_hex(0xffc83d));
             draw_text(under, cx - under_wide * 0.5, y + 38., 22., WHITE);
         }
-        let wide = measure_text(self.tale.goal(), None, 20, 1.)
+        let wide = measure_text(&goal, None, 20, 1.)
             .width
             .max(measure_text(&purse, None, 18, 1.).width);
         draw_rectangle(18., 18., wide + 28., 62., panel);
-        draw_text(self.tale.goal(), 32., 42., 20., WHITE);
+        draw_text(&goal, 32., 42., 20., WHITE);
         draw_text(&purse, 32., 68., 18., Color::from_hex(0xffe9a8));
         let Some(line) = self.tale.line() else {
             return;
@@ -562,6 +643,26 @@ mod tests {
             if name == "thelpusa" {
                 let at = open_near(&field, (spawn.0 + 2.5, spawn.1 - 7.));
                 people.push((Who::Ploutos, at, TALK_REACH));
+            }
+            // What the trials need: each lair near enough to rouse, each lump of ore.
+            let smith = people.iter().find(|p| p.0 == Who::Hephaestus).map(|p| p.1);
+            let mut marks: Vec<((f32, f32), f32)> = lairs(name, &field)
+                .into_iter()
+                .map(|at| (at, hill_game::trial::REACH))
+                .collect();
+            if name == "black_crag" {
+                marks.extend(lodes(&field, smith).into_iter().map(|at| (at, 1.9)));
+            }
+            assert_eq!(
+                marks.len(),
+                Trial::of(name).map_or(0, |t| t.foes().map_or(3, |f| f.1)),
+                "{name}"
+            );
+            for (at, reach) in marks {
+                for (side, _) in atlas::roads(name) {
+                    walk(&field, atlas::exit(&field, side), at, reach)
+                        .unwrap_or_else(|e| panic!("trial in {name} from the {side:?} road: {e}"));
+                }
             }
             for (who, at, reach) in people {
                 for (side, _) in atlas::roads(name) {
