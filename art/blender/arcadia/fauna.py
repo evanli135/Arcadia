@@ -574,10 +574,105 @@ def underworld_moth():
     return m
 
 
+def glare(m, x, y, z, r, color, stalk=None, c=None):
+    """Narrow burning eyes under a dark brow, for things that mean harm."""
+    for s in (-1, 1):
+        if stalk:
+            m.tube((s*stalk[0], stalk[1], stalk[2]), (s*x, y+.03, z-.02), r*.6, r*.7, *c)
+        m.ball((s*x, y, z), (r, r*.7, r*.62), color, sides=8, glow=True)
+        m.ball((s*x*.96, y-r*.62, z), (r*.2, r*.16, r*.5), DARK, sides=6)                       # slit pupil
+        brow = [(s*(x-r*1.2), y-r*.75, z+r*.25), (s*(x+r*1.25), y-r*.55, z+r*1.0), (s*(x+r*1.25), y+r*.5, z+r*1.05), (s*(x-r*1.2), y+r*.5, z+r*.45)]
+        m.sheet(brow if s > 0 else brow[::-1], DARK, "#3A1428")
+
+
+def stymphalian_bird():
+    """One of the man-eating birds of Lake Stymphalos in Arcadia: bronze beak, and feathers it can throw."""
+    m = Model("stymphalian_bird")
+    c, bronze = ("#1E2A4A", "#5A7AA8"), ("#8A4A1E", "#FFC86A")
+    m.loft([((0, .34, .62), .06, .08), ((0, .2, .66), .2, .2), ((0, -.02, .72), .25, .24), ((0, -.2, .82), .17, .17)], 9, *c)
+    m.limb([(0, -.18, .84), (0, -.3, 1.08), (0, -.4, 1.3)], [.13, .09, .1], *c, sides=8)                       # long neck, stooped
+    m.loft([((0, -.34, 1.3), .1, .1), ((0, -.44, 1.32), .12, .11), ((0, -.54, 1.3), .08, .07)], 8, *c)
+    m.loft([((0, -.52, 1.3), .07, .06), ((0, -.72, 1.25), .05, .05), ((0, -.9, 1.12), .012, .02), ((0, -.9, 1.02), 0, 0)], 6, *bronze)   # hooked bronze beak
+    glare(m, .085, -.5, 1.35, .04, "#FF3A1E")
+    for k in range(5):                                                                                           # crest of bronze quills
+        m.loft([((0, -.44+.05*k, 1.4), .02, .03), ((0, -.36+.09*k, 1.6-.03*k), 0, 0)], 4, *bronze)
+    for s in (-1, 1):
+        # Wings half raised, each feather a bronze blade.
+        for k in range(7):
+            a = .25 + .2*k
+            root = (s*.2, .0+.03*k, .82)
+            tip = (s*(.25+1.05*math.sin(a)), .1+.1*k, .8+.9*math.cos(a)*.8)
+            m.loft([(root, .07, .02), (mix3(root, tip, .6), .085, .012), (tip, 0, 0)], 4, "#2A3A6A" if k % 2 else "#8A4A1E", "#FFD88A")
+        m.limb([(s*.1, .05, .55), (s*.12, .0, .28), (s*.12, .02, .04)], [.05, .03, .028], "#C8902E", "#FFE0A0", sides=5)
+        for a in (-.5, 0, .5):
+            m.loft([((s*.12, .0, .03), .022, .02), ((s*.12+.16*math.sin(a), -.16*math.cos(a), .02), .014, .014), ((s*.12+.21*math.sin(a), -.21*math.cos(a), 0), 0, 0)], 4, "#2A0A1E", "#FFE0A0")
+    for k in range(5):
+        a = (k-2)*.3
+        m.loft([((0, .3, .62), .05, .015), ((.3*math.sin(a), .62, .5), .06, .01), ((.45*math.sin(a), .85, .42), 0, 0)], 4, "#2A3A6A", "#FFD88A")
+    return m
+
+
+def mix3(a, b, t):
+    return tuple(a[i] + (b[i]-a[i])*t for i in range(3))
+
+
+def erymanthian_boar():
+    """The great boar of Mount Erymanthos in Arcadia: a wall of bristle with tusks like scythes."""
+    m = Model("erymanthian_boar")
+    c = ("#2A1A2E", "#7A4A4A")
+    m.loft([((0, .95, .9), .12, .2), ((0, .75, .95), .4, .48), ((0, .2, 1.05), .52, .6), ((0, -.35, 1.12), .56, .66), ((0, -.75, 1.0), .4, .5), ((0, -.95, .9), .22, .3)], 10, *c)
+    m.loft([((0, -.85, .9), .3, .34), ((0, -1.15, .8), .27, .3), ((0, -1.45, .66), .17, .17), ((0, -1.6, .62), .13, .12)], 9, *c)      # low heavy head
+    m.loft([((0, -1.58, .62), .135, .125), ((0, -1.64, .62), .12, .11)], 8, "#C87A7A", "#FFB0A0")
+    for s in (-1, 1):
+        m.ball((s*.05, -1.65, .63), (.025, .012, .035), DARK, sides=5)
+        m.limb([(s*.14, -1.4, .56), (s*.3, -1.5, .62), (s*.34, -1.52, .86), (s*.24, -1.42, 1.02)], [.06, .055, .04, .004], "#E8DCC0", "#FFFFFF", sides=6)   # tusks
+        m.loft([((s*.26, -.95, 1.12), .09, .03), ((s*.36, -.9, 1.34), 0, 0)], 5, *c)                                                     # ears
+        for y, lz in ((-.6, 1.0), (.6, .95)):
+            m.limb([(s*.3, y, lz-.3), (s*.33, y-.05, .36), (s*.31, y+.02, .08)], [.17, .1, .07], *c, sides=7)
+            m.loft([((s*.31, y+.02, .09), .085, .09), ((s*.31, y, 0), .09, .1)], 6, DARK, "#4A3A4A")
+    glare(m, .2, -1.2, .9, .05, "#FF5A1E")
+    for k in range(14):                                                                                                                    # ridge of bristles
+        y = -.95 + .14*k
+        m.loft([((0, y, 1.5-.035*abs(k-4)), .05, .07), ((0, y+.1, 1.9-.05*abs(k-4)), 0, 0)], 4, "#1A0E1E", "#C85A3A")
+    m.limb([(0, .95, .95), (0, 1.1, 1.0), (.05, 1.18, .8)], [.03, .02, .02], *c, sides=5)
+    m.ball((.05, 1.18, .76), .05, "#1A0E1E", sides=6)
+    return m
+
+
+def lycaon_wolf():
+    """King Lycaon of Arcadia as Zeus left him: a gaunt wolf that still stands like a man."""
+    m = Model("lycaon_wolf")
+    c, pale = ("#2A2438", "#8A86A8"), ("#6A6480", "#D8D4E8")
+    m.loft([((0, .12, .78), .17, .14), ((0, .1, .95), .2, .17), ((0, .0, 1.25), .3, .23), ((0, -.12, 1.5), .34, .24), ((0, -.2, 1.66), .2, .16)], 10, *c)   # hunched chest
+    m.ball((0, -.3, 1.36), (.2, .1, .26), *pale, sides=8)
+    m.loft([((0, -.22, 1.66), .15, .15), ((0, -.34, 1.76), .2, .19), ((0, -.5, 1.74), .15, .14), ((0, -.7, 1.66), .08, .075), ((0, -.82, 1.63), .05, .045)], 9, *c)
+    m.ball((0, -.84, 1.65), .04, DARK, sides=6)
+    m.loft([((0, -.5, 1.64), .12, .03), ((0, -.76, 1.58), .06, .02)], 6, "#5A0E1E")                                # open jaw
+    for s in (-1, 1):
+        for k in range(3):
+            m.loft([((s*(.09-.02*k), -.56-.08*k, 1.63), .016, .016), ((s*(.09-.02*k), -.56-.08*k, 1.56), 0, 0)], 4, "#FFFFFF")
+        m.loft([((s*.13, -.3, 1.9), .07, .04), ((s*.17, -.26, 2.16), 0, 0)], 5, *c)                                 # ears
+        # Long arms that reach the knee, ending in claws.
+        m.limb([(s*.32, -.1, 1.52), (s*.46, -.06, 1.16), (s*.42, -.3, .86)], [.11, .08, .07], *c, sides=7)
+        for a in (-.4, 0, .4):
+            m.loft([((s*.42+.06*a, -.32, .86), .028, .028), ((s*.42+.16*a, -.46, .72), 0, 0)], 4, "#E8DCC0", "#FFFFFF")
+        # Dog-legged hind legs.
+        m.limb([(s*.14, .1, .82), (s*.2, -.14, .52), (s*.18, .1, .26), (s*.18, -.02, .06)], [.14, .1, .06, .05], *c, sides=7)
+        m.loft([((s*.18, .02, .05), .06, .05), ((s*.18, -.24, .04), .05, .035)], 6, *c)
+    glare(m, .11, -.5, 1.8, .042, "#C8F03A")
+    for k in range(9):                                                                                              # hackles down the spine
+        z = 1.72 - .1*k
+        y = .0 + .06*math.sin(k*.5) + .1
+        m.loft([((0, y, z), .08, .05), ((0, y+.2, z+.12), 0, 0)], 4, "#1A1428", "#8A86A8")
+    m.limb([(0, .14, .82), (0, .4, .6), (0, .5, .3)], [.07, .09, .01], *c, sides=6)
+    m.ring((0, -.2, 1.64), .16, .02, "#FFC83D", 9)                                                                  # what is left of a king's collar
+    return m
+
+
 def giant_crab():
-    """A crab the size of an ox cart, like the one Hera sent against Heracles."""
+    """A crab the size of an ox cart, like the one Hera sent against Heracles. Not a friendly one."""
     m = Model("giant_crab")
-    c, belly, claw = ("#B0243A", "#FF8A4A"), ("#E8B08A", "#FFE8C8"), ("#C8303A", "#FFB05A")
+    c, belly, claw = ("#4A0E2A", "#C8343A"), ("#8A5A5A", "#E8C0A0"), ("#6A1230", "#E8503A")
     # Shell: broad, low, and domed, with a pale underside.
     m.loft([((0, .05, .52), .5, .36), ((0, .05, .6), .86, .56), ((0, .06, .78), .92, .6), ((0, .08, .94), .7, .46), ((0, .1, 1.02), .3, .2), ((0, .1, 1.04), 0, 0)], 12, *c)
     m.loft([((0, .05, .44), .3, .22), ((0, .05, .52), .5, .36)], 12, *belly)
@@ -585,9 +680,9 @@ def giant_crab():
         for k in range(4):
             a = math.radians(18 + 34*k)
             x, y = s*.9*math.cos(a), .06 - .58*math.sin(a) + .5*k*.08
-            m.loft([((x, y, .72), .07, .07), ((x*1.14, y-.03, .78), 0, 0)], 5, "#FF9A4A", "#FFE0A0")
+            m.loft([((x, y, .72), .08, .08), ((x*1.3, y-.1, .86), 0, 0)], 5, "#2A0A1E", "#FFD0A0")
         for x, y, r in ((.3, .0, .1), (.52, .2, .075), (.2, .3, .06)):
-            m.ball((s*x, y+.05, .97-.25*x), (r, r, .02), "#FFD070", sides=7)
+            m.loft([((s*x, y+.05, .95-.25*x), r, r), ((s*x, y+.09, 1.2-.3*x), 0, 0)], 5, "#2A0A1E", "#E8503A")      # horns down the back
     # Eight walking legs, four a side, each bent like a bow and ending in a point.
     for s in (-1, 1):
         for k in range(4):
@@ -595,9 +690,9 @@ def giant_crab():
             out = 1.5 - .1*abs(k-1.5)
             pts = [(s*.6, y, .6), (s*1.02, y+.08*(k-1.5), .98), (s*out, y+.16*(k-1.5), .5), (s*(out+.08), y+.2*(k-1.5), 0)]
             m.limb(pts, [.1, .085, .06, .012], *c, sides=6)
-            m.ball(pts[1], .1, "#FF7A4A", "#FFC08A", sides=6)
+            m.loft([(pts[1], .1, .1), (plus(pts[1], (s*.1, 0, .22)), 0, 0)], 5, "#2A0A1E", "#E8503A")
     # Claws held out in front: the right one is the big crusher.
-    for s, big in ((-1, 1.45), (1, 1.0)):
+    for s, big in ((-1, 1.7), (1, 1.2)):
         arm = [(s*.62, -.38, .62), (s*.98, -.72, .74), (s*.78, -1.06, .66)]
         m.limb(arm, [.12, .11*big, .1*big], *c, sides=7)
         hand = (s*.7, -1.3, .68)
@@ -605,12 +700,17 @@ def giant_crab():
         tip = (s*.52, -1.3-.5*big, .7)
         m.limb([plus(hand, (s*.06, -.12*big, .07*big)), (s*.72, -1.3-.34*big, .8+.04*big), tip], [.12*big, .09*big, .01], *claw, sides=6)   # fixed finger
         m.limb([plus(hand, (-s*.06, -.14*big, -.08*big)), (s*.5, -1.3-.3*big, .52), plus(tip, (0, .02, -.08))], [.09*big, .07*big, .01], "#FFE0A0", "#FFFFFF", sides=6)  # thumb
-    # Eyes on stalks, and a small mouth, so it is more comic than fearsome.
+    # Teeth along the inside of each claw.
+    for s, big in ((-1, 1.7), (1, 1.2)):
+        for k in range(4):
+            t = .25 + .2*k
+            y = -1.3 - (.12 + .36*t)*big
+            m.loft([((s*(.7-.17*t), y, .7), .035*big, .03*big), ((s*(.7-.17*t), y-.02, .6), 0, 0)], 4, "#FFF6E0")
+    # Burning eyes on short stalks under a heavy brow, and working jaws.
+    glare(m, .22, -.5, 1.0, .075, "#FFD21E", stalk=(.2, -.42, .84), c=c)
     for s in (-1, 1):
-        m.tube((s*.2, -.44, .84), (s*.24, -.5, 1.12), .045, .04, *c)
-    eyes(m, .24, -.52, 1.2, .11, "#3A1E5A", look=(.5, -.82, .2))
-    m.loft([((0, -.52, .66), .12, .035), ((0, -.55, .66), .09, .02)], 6, DARK)
-    blush(m, .3, -.5, .7, .06)
+        m.limb([(s*.05, -.5, .7), (s*.12, -.62, .62), (s*.03, -.66, .52)], [.05, .04, .008], "#2A0A1E", "#E8503A", sides=5)
+    m.loft([((0, -.5, .64), .13, .07), ((0, -.56, .63), .09, .045)], 6, DARK)
     return m
 
 
@@ -689,4 +789,5 @@ def farm():
 
 def myth():
     return [winged_horse(), hippocampus(), golden_ram(), ceryneian_hind(), griffin(), bronze_bull(),
-            moon_hare(), ember_salamander(), two_headed_hound(), underworld_moth(), arion_descendant(), giant_crab(), frog_warrior(), mouse_warrior()]
+            moon_hare(), ember_salamander(), two_headed_hound(), underworld_moth(), arion_descendant(), giant_crab(), frog_warrior(), mouse_warrior(),
+            stymphalian_bird(), erymanthian_boar(), lycaon_wolf()]
