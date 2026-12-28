@@ -614,10 +614,79 @@ def giant_crab():
     return m
 
 
+def frog_warrior():
+    """A frog armed as the Battle of Frogs and Mice tells it: mallow-leaf greaves,
+    a cabbage-leaf shield, a sharp rush for a spear and a snail shell for a helmet."""
+    m = Model("frog_warrior")
+    c, pale = ("#2E8A3A", "#B8F06A"), ("#E8E8A0", "#FFFFE0")
+    # Squat body standing upright, pale belly, wide head with the eyes on top.
+    m.loft([((0, .02, .2), .14, .12), ((0, .02, .32), .26, .22), ((0, .0, .52), .25, .21), ((0, -.02, .68), .2, .17)], 10, *c)
+    m.ball((0, -.13, .45), (.17, .1, .2), *pale, sides=8)
+    m.loft([((0, -.03, .66), .2, .17), ((0, -.07, .78), .29, .22), ((0, -.07, .9), .26, .2), ((0, -.04, .98), .12, .1)], 10, *c)
+    m.loft([((0, -.25, .76), .2, .03), ((0, -.29, .755), .15, .012)], 6, "#1E4A2A")            # wide mouth
+    for s in (-1, 1):
+        m.ball((s*.15, -.08, .99), .085, *c, sides=8)
+        # Folded hind legs with broad webbed feet.
+        m.limb([(s*.16, .02, .3), (s*.3, -.1, .24), (s*.2, .0, .06), (s*.22, -.16, .03)], [.1, .085, .06, .05], *c, sides=7)
+        for a in (-.5, 0, .5):
+            m.leaf((s*.22, -.14, .03), (s*.22+.14*math.sin(a)*1.2, -.36+.04*abs(a), .02), .09, "#3AA04A", "#D8F08A", lift=.02)
+        m.leaf((s*.2, -.14, .08), (s*.21, -.13, .3), .16, "#6ABF3A", "#D8FF9A", lift=.05, side=(0, -1, 0))     # greaves of mallow leaf
+        m.ball((s*.2, -.16, .86), .03, BLUSH, sides=6)
+    eyes(m, .15, -.13, 1.0, .07, "#FFC83D", look=(.45, -.85, .25), pupil=(.5, .7))
+    # Right arm holds the rush upright; left arm carries the cabbage leaf.
+    m.limb([(-.24, -.02, .6), (-.36, -.14, .5), (-.38, -.24, .56)], [.06, .05, .05], *c, sides=6)
+    m.tube((-.38, -.25, .02), (-.38, -.25, 1.42), .014, .01, "#8AA84A", "#E8F0A0", sides=5)
+    m.loft([((-.38, -.25, 1.42), .02, .02), ((-.38, -.25, 1.5), .03, .012), ((-.38, -.25, 1.68), 0, 0)], 4, "#C8B06A", "#FFF6C8")
+    m.limb([(.24, -.02, .6), (.34, -.16, .52), (.3, -.26, .52)], [.06, .05, .05], *c, sides=6)
+    m.loft([((.3, -.29, .5), .27, .3), ((.3, -.33, .5), .2, .22), ((.3, -.35, .5), 0, 0)], 9, "#4AA83A", "#C8F08A")
+    for k in range(5):                                                                              # the leaf's veins
+        a = math.radians(-60 + 30*k)
+        m.tube((.3, -.345, .3), (.3+.2*math.sin(a), -.33, .3+.4*math.cos(a)*.9), .008, .004, "#E8FFC0", sides=3)
+    # Snail-shell helmet, coiled, worn between the eyes.
+    m.loft([((0, .0, .96), .13, .13), ((0, .02, 1.06), .12, .12), ((0, .05, 1.14), .08, .08), ((0, .07, 1.19), .04, .04), ((0, .08, 1.22), 0, 0)], 8, "#C89A6A", "#FFF0D0")
+    for k, z in enumerate((1.0, 1.08, 1.15)):
+        m.ring((0, .01+.02*k, z), .128-.035*k, .012, "#8A5A3A", 8)
+    return m
+
+
+def mouse_warrior():
+    """A mouse armed as the same poem tells it: bean-pod greaves, a breastplate of
+    stretched hide, a lamp's boss for a shield, a bronze needle for a spear and a
+    chickpea shell for a helmet."""
+    m = Model("mouse_warrior")
+    c, pale = ("#8A6A5A", "#F0D8C0"), ("#F0DCC8", "#FFFFFF")
+    m.loft([((0, .03, .14), .1, .1), ((0, .03, .28), .2, .18), ((0, .0, .46), .18, .16), ((0, -.02, .58), .13, .12)], 10, *c)
+    m.loft([((0, -.01, .26), .205, .185), ((0, -.02, .44), .19, .17), ((0, -.03, .54), .15, .135)], 10, "#B8703A", "#F0B87A")   # hide breastplate
+    m.ring((0, -.01, .27), .2, .014, "#FFC83D", 10)
+    # Head with a long snout, round ears and whiskers.
+    m.loft([((0, .0, .56), .12, .11), ((0, -.04, .68), .17, .16), ((0, -.12, .7), .13, .12), ((0, -.24, .66), .05, .045), ((0, -.28, .655), 0, 0)], 10, *c)
+    m.ball((0, -.285, .66), .022, "#FF7AA8", sides=6)
+    for s in (-1, 1):
+        m.ball((s*.15, .02, .82), (.1, .025, .1), *c, sides=9)
+        m.ball((s*.15, .0, .82), (.07, .012, .07), "#FFB0C0", sides=8)
+        for z in (.64, .67):
+            m.tube((s*.03, -.25, .655), (s*.2, -.27, z), .004, .002, "#FFFFFF", sides=3)
+        m.limb([(s*.09, .03, .18), (s*.11, -.02, .08), (s*.11, -.12, .025)], [.06, .045, .035], *c, sides=6)
+        m.loft([((s*.11, -.07, .05), .045, .03), ((s*.11, -.09, .17), .04, .03), ((s*.11, -.08, .2), .02, .02)], 6, "#7AB83A", "#E0F09A")  # bean-pod greaves
+        m.ball((s*.105, -.2, .64), .022, BLUSH, sides=6)
+    eyes(m, .1, -.14, .72, .04, "#3A2030", look=(.7, -.7, .15))
+    m.limb([(0, .16, .22), (.14, .34, .12), (.3, .36, .2), (.36, .26, .36)], [.03, .024, .018, .006], "#D89A9A", "#FFD0D0", sides=5)  # tail
+    # Needle spear in the right hand, lamp-boss shield on the left arm.
+    m.limb([(-.17, -.02, .48), (-.27, -.12, .4), (-.29, -.2, .45)], [.045, .038, .036], *c, sides=6)
+    m.tube((-.29, -.21, .02), (-.29, -.21, 1.2), .008, .004, "#C8902E", "#FFF0B0", sides=4)
+    m.ring((-.29, -.21, .06), .02, .006, "#FFF0B0", 6, "y")
+    m.limb([(.17, -.02, .48), (.26, -.13, .42), (.23, -.21, .42)], [.045, .038, .036], *c, sides=6)
+    m.loft([((.23, -.23, .42), .2, .2), ((.23, -.26, .42), .17, .17), ((.23, -.3, .42), .06, .06), ((.23, -.33, .42), 0, 0)], 10, "#B8702A", "#FFE9A8")
+    # Chickpea-shell helmet with a seam and a small crest.
+    m.loft([((0, -.04, .78), .15, .15), ((0, -.04, .86), .13, .13), ((0, -.04, .92), .07, .07), ((0, -.04, .94), 0, 0)], 8, "#D8B86A", "#FFF2C0")
+    m.box((0, -.04, .93), (.02, .2, .07), "#C8303A", "#FF8A6A")
+    return m
+
+
 def farm():
     return [chicken(), goose(), goat(), sheep(), pig(), cow(), donkey(), horse()[0], dog(), cat(), bee()]
 
 
 def myth():
     return [winged_horse(), hippocampus(), golden_ram(), ceryneian_hind(), griffin(), bronze_bull(),
-            moon_hare(), ember_salamander(), two_headed_hound(), underworld_moth(), arion_descendant(), giant_crab()]
+            moon_hare(), ember_salamander(), two_headed_hound(), underworld_moth(), arion_descendant(), giant_crab(), frog_warrior(), mouse_warrior()]
