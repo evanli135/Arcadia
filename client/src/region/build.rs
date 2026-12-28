@@ -115,6 +115,8 @@ pub fn build(name: &str) -> Result<Scene, String> {
     let mut look = look(&settings);
     let sun = look.sun.normalize();
     let (mut mesh, mut backdrop, mut glow) = (Batch::default(), Batch::default(), Batch::default());
+    // Small plants go in their own batches so they can be left out far away.
+    let (mut plants, mut plant_glow) = (Batch::default(), Batch::default());
     let (mut water, mut wet) = (Vec3::ZERO, 0.);
     for part in &parts {
         let kind = layout::kind(part);
@@ -132,7 +134,10 @@ pub fn build(name: &str) -> Result<Scene, String> {
         for t in &part.triangles {
             match kind {
                 Kind::Sun => {}
-                _ if t.glow => glow.moving_face(t.points, t.colors, t.points.map(bend)),
+                _ if t.glow && sways => {
+                    plant_glow.moving_face(t.points, t.colors, t.points.map(bend))
+                }
+                _ if t.glow => glow.face(t.points, t.colors),
                 Kind::Backdrop => backdrop.lit(t.points, t.colors, sun),
                 Kind::Water => {
                     // A negative first UV makes a face shimmer instead.
@@ -142,7 +147,8 @@ pub fn build(name: &str) -> Result<Scene, String> {
                     water += paint(t.colors[0]);
                     wet += 1.;
                 }
-                _ => mesh.lit_moving(t.points, t.colors, sun, t.points.map(bend)),
+                _ if sways => plants.lit_moving(t.points, t.colors, sun, t.points.map(bend)),
+                _ => mesh.lit(t.points, t.colors, sun),
             }
         }
     }
@@ -157,11 +163,22 @@ pub fn build(name: &str) -> Result<Scene, String> {
 
     let aim = settings.look - settings.eye;
     let facing = (aim.x.atan2(-aim.z), aim.y.atan2(aim.x.hypot(aim.z)));
+    // Squares of 16 m keep each one small against a view some 100 m deep.
+    let (mut tiles, mut glow_tiles) = (Tiles::default(), Tiles::default());
+    tiles.add(mesh, 16., false);
+    tiles.add(plants, 16., true);
+    glow_tiles.add(glow, 16., false);
+    glow_tiles.add(plant_glow, 16., true);
+    // Past most of the fog a tuft of grass no longer shows.
+    let detail = (settings.fog.1 * 0.7).clamp(42., 80.);
     Ok(Scene {
         field,
-        mesh,
+        mesh: Batch::default(),
+        tiles,
+        glow_tiles,
+        detail,
         backdrop,
-        glow,
+        glow: Batch::default(),
         motes: air::motes(&parts),
         sky,
         shadows,

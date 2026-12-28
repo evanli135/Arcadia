@@ -14,7 +14,7 @@ Use a fixed-step world with commands in and read-only snapshots out. MVC can org
 | client/src/main.rs | Input, fixed physics steps, interpolated eye position, look controls, preview capture and frame submission |
 | client/src/wash.rs and wash.frag | Render at physical display resolution, supersample smaller windows and apply limited sharpening and paper texture before drawing UI |
 | client/src/look.rs | Sun, shade tones, lamps, haze, fog, sky and lens for a place. The defaults are Onkeion |
-| client/src/geometry.rs | Reusable colored triangle batches and geometry helpers |
+| client/src/geometry.rs | Reusable colored triangle batches, geometry helpers, and the tiles that leave out what is not in view |
 | client/src/glb.rs | Read triangles, vertex colors and node and material names from GLB models, without textures or animation |
 | client/src/json.rs | Small JSON reader shared by models and region settings |
 | client/src/scene.rs | What the main loop draws and walks in, for Onkeion or a region |

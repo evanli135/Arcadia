@@ -62,6 +62,12 @@ async fn main() {
     let (mut yaw, mut pitch) = scene.facing;
     let mut captured = false;
     let preview = std::env::args().any(|a| a == "--preview");
+    // `--measure` turns on the spot for a few seconds, prints frame times and
+    // exits. `--draw-all` turns off culling, to compare.
+    let measure = std::env::args().any(|a| a == "--measure");
+    let draw_all = std::env::args().any(|a| a == "--draw-all");
+    let mut frames: Vec<(f64, usize)> = vec![];
+    let mut started = std::time::Instant::now();
     // Named views of Onkeion for its preview pictures.
     let view = |flag: &str| preview && scene.home && std::env::args().any(|a| a == flag);
     let cottage = view("--cottage");
@@ -182,6 +188,10 @@ async fn main() {
         clear_background(Color::from_hex(scene.look.clear));
 
         let time = if preview { 0. } else { get_time() as f32 };
+        let aspect = screen_width() / screen_height();
+        let sight = geometry::Sight::new(eye, view, scene.look.fov, aspect, scene.detail);
+        let sight = (!draw_all).then_some(&sight);
+        let mut drawn = 0;
         heavens.set_uniform("seconds", time);
         gl_use_material(&heavens);
         scene.sky.draw();
@@ -191,6 +201,7 @@ async fn main() {
         breeze.set_uniform("eye", eye);
         gl_use_material(&breeze);
         scene.mesh.draw();
+        drawn += scene.tiles.draw(sight);
         scene.backdrop.draw();
         gl_use_default_material();
         if let Some((glow, shine)) = &air {
@@ -198,6 +209,7 @@ async fn main() {
             glow.set_uniform("eye", eye);
             gl_use_material(glow);
             scene.glow.draw();
+            drawn += scene.glow_tiles.draw(sight);
             gl_use_material(shine);
             region::air::halos(&scene.look.lamps, eye, view).draw();
             region::air::drift(&scene.motes, time, eye, view).draw();
@@ -250,5 +262,24 @@ async fn main() {
             );
         }
         next_frame().await;
+        if measure {
+            // Skip the first frames, which include loading.
+            frames.push((started.elapsed().as_secs_f64() * 1000., drawn));
+            started = std::time::Instant::now();
+            yaw += 0.05;
+            if frames.len() == 140 {
+                let timed = &frames[14..];
+                let n = timed.len() as f64;
+                let mean = timed.iter().map(|f| f.0).sum::<f64>() / n;
+                let worst = timed.iter().map(|f| f.0).fold(0., f64::max);
+                let seen = timed.iter().map(|f| f.1).sum::<usize>() as f64 / n;
+                let all = scene.tiles.triangles() + scene.glow_tiles.triangles();
+                println!(
+                    "{}: {mean:.1} ms a frame, {worst:.1} ms at worst, {seen:.0} of {all} tiled triangles drawn on average",
+                    scene.name
+                );
+                break;
+            }
+        }
     }
 }

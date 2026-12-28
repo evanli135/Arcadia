@@ -1,5 +1,5 @@
 //! What the main loop needs to draw a place and walk around it.
-use crate::geometry::Batch;
+use crate::geometry::{Batch, Tiles};
 use crate::look::Look;
 use hill_game::walk::Field;
 use macroquad::prelude::*;
@@ -8,6 +8,12 @@ pub struct Scene {
     pub field: Field,
     /// Lit by the sun and shade material.
     pub mesh: Batch,
+    /// Regions cut their ground and what stands on it into squares instead,
+    /// lit the same way, so that only what is in view is drawn.
+    pub tiles: Tiles,
+    pub glow_tiles: Tiles,
+    /// How far off small plants are still drawn, where the scene is tiled.
+    pub detail: f32,
     /// Lit the same way, but too far off to cast shadows.
     pub backdrop: Batch,
     /// Drawn at full brightness.
