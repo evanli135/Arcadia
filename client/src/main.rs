@@ -2,6 +2,7 @@ mod breeze;
 mod depth;
 mod geometry;
 mod glb;
+mod look;
 mod onkeion;
 mod wash;
 use hill_engine::{Clock, HZ};
@@ -26,9 +27,8 @@ fn config() -> macroquad::conf::Conf {
 async fn main() {
     let pantheon = std::env::args().any(|a| a == "--pantheon");
     let scene = onkeion::build(pantheon);
-    let breeze = breeze::material(scene.shadows);
-    let heavens = onkeion::heavens::material();
-    heavens.set_uniform("sun", onkeion::light::SUN.normalize());
+    let breeze = breeze::material(scene.shadows.clone(), &scene.look);
+    let heavens = onkeion::heavens::material(&scene.look);
     let mut wash = wash::Wash::new();
     let mut p = Walker::default();
     let mut last = p;
@@ -97,7 +97,7 @@ async fn main() {
             position: pos,
             up: Vec3::Y,
             target: pos + view,
-            fovy: 1.14,
+            fovy: scene.look.fov,
             z_near: 0.05,
             z_far: 220.,
             ..Default::default()
@@ -109,7 +109,7 @@ async fn main() {
             },
             true,
         ));
-        clear_background(Color::from_hex(0xffc298));
+        clear_background(Color::from_hex(scene.look.clear));
 
         let time = if preview { 0. } else { get_time() as f32 };
         heavens.set_uniform("seconds", time);

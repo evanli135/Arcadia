@@ -11,12 +11,13 @@ Use a fixed-step world with commands in and read-only snapshots out. MVC can org
 | game/src/lib.rs | Legacy turnip rules for client/examples/farm.rs |
 | client/src/main.rs | Input, two movement substeps per tick, interpolated eye position, look controls, preview capture and frame submission |
 | client/src/wash.rs and wash.frag | Render at physical display resolution, supersample smaller windows and apply limited sharpening and paper texture before drawing UI |
+| client/src/look.rs | Sun, shade tones, lamps, haze, sky and lens for a place. The defaults are Onkeion |
 | client/src/geometry.rs | Reusable colored triangle batches and geometry helpers |
 | client/src/glb.rs | Read triangles and vertex colors from GLB models, without textures or animation |
 | client/src/onkeion/residents.rs | Place models from art/models, with shadows and footprints |
 | client/src/onkeion/mod.rs | Place landscape, river, vegetation and buildings with a repeatable seed |
 | client/src/onkeion/village.rs | Assemble houses, awnings, shrine and obstacle footprints |
-| client/src/onkeion/light.rs | Build sky and bake a directional shadow map at startup |
+| client/src/onkeion/light.rs | Build the sky dome and sun disk, and bake a directional shadow map at startup |
 
 Use meters with positive Y up, negative Z north and positive X east. The first-person eye sits 1.62 m above terrain. Keep look responsive at render cadence. Interpolate position between completed ticks. The current controller uses axis-separated horizontal collision, a fixed footprint and terrain height. It does not model vertical impacts or walkable steps.
 

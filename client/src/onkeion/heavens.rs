@@ -1,7 +1,8 @@
 use super::*;
+use crate::look::{Clouds, Look};
 
-pub fn material() -> Material {
-    load_material(
+pub fn material(look: &Look) -> Material {
+    let material = load_material(
         ShaderSource::Glsl {
             vertex: r#"#version 100
  attribute vec3 position;
@@ -25,11 +26,28 @@ pub fn material() -> Material {
             uniforms: vec![
                 UniformDesc::new("seconds", UniformType::Float1),
                 UniformDesc::new("sun", UniformType::Float3),
+                UniformDesc::new("zenith", UniformType::Float3),
+                UniformDesc::new("night", UniformType::Float2),
+                UniformDesc::new("cloud", UniformType::Float3).array(4),
+                UniformDesc::new("cloudAmount", UniformType::Float1),
             ],
             ..Default::default()
         },
     )
-    .expect("sky shader")
+    .expect("sky shader");
+    let sky = &look.sky;
+    material.set_uniform("sun", look.sun_at.normalize());
+    material.set_uniform("zenith", sky.zenith);
+    material.set_uniform("night", vec2(sky.stars, f32::from(u8::from(sky.lyra))));
+    let c = sky.clouds.unwrap_or(Clouds {
+        low: Vec3::ZERO,
+        high: Vec3::ZERO,
+        edge: Vec3::ZERO,
+        rim: Vec3::ZERO,
+    });
+    material.set_uniform_array("cloud", &[c.low, c.high, c.edge, c.rim]);
+    material.set_uniform("cloudAmount", f32::from(u8::from(sky.clouds.is_some())));
+    material
 }
 
 // A folded ridge. Each crest runs into a spur rather than a vertical strip.

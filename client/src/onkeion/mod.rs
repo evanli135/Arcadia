@@ -3,6 +3,7 @@ pub mod light;
 mod residents;
 mod village;
 use crate::geometry::*;
+use crate::look::Look;
 use hill_game::walk::{Field, ground, path};
 use macroquad::prelude::*;
 const X: Vec3 = Vec3::X;
@@ -159,21 +160,41 @@ pub struct Scene {
     pub glow: Batch,
     pub sky: Batch,
     pub shadows: Texture2D,
+    pub look: Look,
+}
+/// Olympus on the northern horizon and a skein of birds.
+fn sky(look: &Look) -> Batch {
+    let mut m = Batch::default();
+    light::dome(&mut m, look);
+    heavens::olympus(&mut m);
+    for i in 0..9 {
+        let a = i as f32;
+        let center = vec3(1. + a * 2.3, 35. + (a * 0.75).cos() * 2., -110.);
+        let wing = 0.9 + 0.45 * (a * 2.).sin();
+        for sign in [-1., 1.] {
+            let tip = center + Vec3::X * sign * wing + Vec3::Y * 0.36;
+            m.face([center, tip, center + Vec3::Y * 0.22], [rgb(0x745560); 3]);
+        }
+    }
+    light::sun_disk(&mut m, look);
+    m
 }
 pub fn build(pantheon: bool) -> Scene {
+    let look = Look::default();
     rand::srand(82);
     let mut f = Field::default();
     let mut m = Batch::default();
     land(&mut m);
     solids(&mut m, &mut f);
     let glow = residents::place(&mut m, &mut f, pantheon);
-    let shadows = light::bake(&mut m);
+    let shadows = light::bake(&mut m, &look);
     Scene {
         field: f,
         mesh: m,
         glow,
-        sky: light::sky(),
+        sky: sky(&look),
         shadows,
+        look,
     }
 }
 /// Buildings, trees, crops and vessels.

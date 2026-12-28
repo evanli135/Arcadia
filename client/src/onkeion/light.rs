@@ -1,19 +1,25 @@
 use crate::geometry::*;
+use crate::look::Look;
 use macroquad::prelude::*;
 use std::f32::consts::TAU;
-pub fn sky() -> Batch {
-    let mut m = Batch::default();
-    let sun = SUN.normalize();
+/// The painted dome behind everything, with a glow around the sun.
+pub fn dome(m: &mut Batch, look: &Look) {
+    let sky = &look.sky;
+    let sun = look.sun_at.normalize();
     let sample = |i: i32, j: i32| {
         let h = j as f32 * 0.025;
         let d = dir(i as f32 * TAU / 192.) * h.cos() + Vec3::Y * h.sin();
         let cloud = h + 0.025 * (d.x * 9. + d.z * 4.).sin() + 0.012 * (d.x * 22.).cos();
-        let dusk = mix(rgb(0xffb352), rgb(0xff719b), (cloud * 4.2).clamp(0., 1.));
-        let base = mix(dusk, rgb(0x367fd5), ((cloud - 0.22) * 2.6).clamp(0., 1.));
+        let dusk = mix(
+            rgb(sky.horizon),
+            rgb(sky.middle),
+            (cloud * 4.2).clamp(0., 1.),
+        );
+        let base = mix(dusk, rgb(sky.top), ((cloud - 0.22) * 2.6).clamp(0., 1.));
         let r = d.distance(sun);
         (
             d * 185.,
-            mix(base, rgb(0xffdd70), ((-r * 4.8).exp() * 1.32).min(1.)),
+            mix(base, rgb(sky.halo), ((-r * 4.8).exp() * 1.32).min(1.)),
         )
     };
     for i in 0..192 {
@@ -28,28 +34,26 @@ pub fn sky() -> Batch {
             m.face([a.0, c.0, d.0], [a.1, c.1, d.1]);
         }
     }
-    super::heavens::olympus(&mut m);
+}
 
-    for i in 0..9 {
-        let a = i as f32;
-        let center = vec3(1. + a * 2.3, 35. + (a * 0.75).cos() * 2., -110.);
-        let wing = 0.9 + 0.45 * (a * 2.).sin();
-        for sign in [-1., 1.] {
-            let tip = center + Vec3::X * sign * wing + Vec3::Y * 0.36;
-            m.face([center, tip, center + Vec3::Y * 0.22], [rgb(0x745560); 3]);
-        }
+/// A pale disk with a fine crown of rays, echoing the one over Demeter's columns.
+pub fn sun_disk(m: &mut Batch, look: &Look) {
+    if look.sky.disk <= 0. {
+        return;
     }
+    let sun = look.sun_at.normalize();
+    // Sizes below are for a disk 6 m across at 160 m.
+    let k = look.sky.disk / 0.0375;
     let (u, v) = sun.any_orthonormal_pair();
     let edge = |i: i32| {
         let t = i as f32 * TAU / 48.;
-        sun * 160. + 6. * (u * t.cos() + v * t.sin())
+        sun * 160. + 6. * k * (u * t.cos() + v * t.sin())
     };
-    // Fine solar crown, echoing the sun disk over Demeter's columns.
     let radial = |angle: f32| u * angle.cos() + v * angle.sin();
     for i in 0..32 {
         let angle = i as f32 * TAU / 32.;
         let center = sun * 161.;
-        let at = |r: f32, t: f32| center + radial(t) * r;
+        let at = |r: f32, t: f32| center + radial(t) * (r * k);
         let ivory = rgb(0xfff4ac);
         m.face(
             [
@@ -79,19 +83,14 @@ pub fn sky() -> Batch {
     for i in 0..48 {
         m.face([sun * 160., edge(i), edge(i + 1)], [rgb(0xfffbd4); 3]);
     }
-    m
 }
-pub const SUN: Vec3 = vec3(0.35, 0.28, -1.);
 pub const MAP_SIZE: usize = 2048;
 pub const MAP_WIDTH: f32 = 88.;
-pub fn slope() -> Vec2 {
-    vec2(SUN.x, SUN.z) / SUN.y
-}
 
 // Store the highest surface along each ray. Sample at pixel centers.
-pub fn bake(scene: &mut Batch) -> Texture2D {
+pub fn bake(scene: &mut Batch, look: &Look) -> Texture2D {
     const N: usize = MAP_SIZE;
-    let ray = slope();
+    let ray = look.slope();
     let mut depth = vec![-8.; N * N];
     let project = |p: Vec3| {
         (vec2(p.x, p.z) - ray * p.y) * (N as f32 / MAP_WIDTH) + Vec2::splat((N as f32 - 1.) * 0.5)
@@ -136,12 +135,15 @@ pub fn bake(scene: &mut Batch) -> Texture2D {
     for m in &mut scene.0 {
         for v in &mut m.vertices {
             let mut col = Color::from(v.color);
-            let glow = (1. - v.position.distance(vec3(-3., 3., -12.5)) / 5.5).max(0.);
-            col = mix(col, rgb(0xffce63), glow * glow * 0.82);
+            if let Some(w) = look.warmth {
+                let glow = (1. - v.position.distance(w.at) / w.reach).max(0.);
+                col = mix(col, rgb(w.color), glow * glow * w.most);
+            }
+            let haze = look.haze;
             v.color = mix(
                 col,
-                rgb(0xffabb8),
-                ((v.position.length() - 15.) / 95.).clamp(0., 0.72),
+                rgb(haze.color),
+                ((v.position.length() - haze.start) / haze.span).clamp(0., haze.most),
             )
             .into();
         }

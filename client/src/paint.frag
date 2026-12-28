@@ -5,6 +5,16 @@ varying highp vec3 surface;
 varying highp vec3 receiver;
 uniform sampler2D SunMap;
 uniform vec4 sunProjection;
+// Sunlight, half-tone and shade: a scale and a lift for each. They share the
+// pigment's precision so drivers that honor it round as they always have.
+uniform lowp vec3 tone[6];
+uniform lowp vec3 shadeFill;
+// Position and inner radius, color, then outer radius and falloff power.
+#define LAMPS 24
+uniform vec4 lampAt[LAMPS];
+uniform vec3 lampColor[LAMPS];
+uniform vec2 lampFade[LAMPS];
+uniform float lampCount;
 
 float coverage(vec2 cell,float y){
     vec2 bytes=texture2D(SunMap,(cell+0.5)/sunProjection.w).rg;
@@ -55,19 +65,20 @@ void main(){
     float stroke=paintVolume(surface*vec3(4.0,9.0,5.0)+under*1.7);
     float paint=(under-0.5)*0.10+(smoothstep(0.37,0.62,stroke)-0.5)*0.034;
     float band=sunlightBlocked();
-    // Honey sunlight, rose half-tone and indigo shade. Keep visibility independent of paint.
+    // Keep visibility independent of paint.
     float value=dot(pigment,vec3(0.27,0.62,0.11));
-    vec3 sun=pigment*vec3(1.065,1.025,0.94)+vec3(0.028,0.012,0.002);
-    vec3 dusk=pigment*vec3(0.82,0.74,0.88)+vec3(0.056,0.024,0.068);
-    vec3 shade=pigment*vec3(0.54,0.58,0.86)+vec3(0.041,0.024,0.108);
-    shade+=vec3(0.0,0.042,0.056)*(1.0-value);
+    vec3 sun=pigment*tone[0]+tone[1];
+    vec3 dusk=pigment*tone[2]+tone[3];
+    vec3 shade=pigment*tone[4]+tone[5];
+    shade+=shadeFill*(1.0-value);
     vec3 c=mix(sun,dusk,smoothstep(0.08,0.48,band));
     c=mix(c,shade,smoothstep(0.48,0.94,band));
-    // Reflected amber light around the sacred sheaf and the gilded pediment.
-    vec3 altar=surface-vec3(-3.0,2.6,-13.25);
-    float amber=1.0-smoothstep(0.3,3.35,length(altar));
-    float gold=1.0-smoothstep(0.25,1.6,length(surface-vec3(-3.0,5.2,-12.75)));
-    c+=vec3(0.47,0.239,0.041)*(amber*amber+gold*0.72);
+    // Lamps add their color on top of sun or shade.
+    for(int i=0;i<LAMPS;i++){
+        if(float(i)>=lampCount)break;
+        float near=1.0-smoothstep(lampAt[i].w,lampFade[i].x,length(surface-lampAt[i].xyz));
+        c+=lampColor[i]*mix(near,near*near,lampFade[i].y);
+    }
     c+=distanceFade*paint*(0.45+0.55*c);
     gl_FragColor=vec4(c,1.0);
 }

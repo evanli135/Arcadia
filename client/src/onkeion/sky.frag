@@ -4,6 +4,12 @@ varying highp vec3 ray;
 varying lowp vec3 base;
 uniform vec3 sun;
 uniform float seconds;
+uniform vec3 zenith;
+// Brightness of the stars and of Lyra.
+uniform vec2 night;
+// Cloud bodies low and high, thin edges, sunward rim.
+uniform vec3 cloud[4];
+uniform float cloudAmount;
 float hash(vec2 p){
     vec3 a=fract(p.xyx*vec3(0.1031,0.1030,0.0973));
     a+=dot(a,a.yzx+33.33);
@@ -42,15 +48,15 @@ void main(){
     vec3 d=normalize(ray);
     float r=distance(d,sun);
     float h=max(d.y,0.0);
-    vec3 color=mix(base,vec3(0.14,0.13,0.44),smoothstep(0.38,0.98,h)*0.95);
+    vec3 color=mix(base,zenith,smoothstep(0.38,0.98,h)*0.95);
     // Celestial dust in a tilted band overhead.
     vec2 stars=d.xz/(1.0+h)*152.0;
     float id=hash(floor(stars));
     float star=1.0-smoothstep(0.01,0.115,length(fract(stars)-0.5));
     float veil=1.0-smoothstep(0.0,0.45,abs(dot(d,vec3(0.77,0.33,-0.55))));
-    color+=veil*vec3(0.22,0.09,0.20)*billow(d.xz*8.0);
-    color+=star*step(0.954-0.07*veil,id)*smoothstep(0.22,0.56,h)*(0.62+0.23*sin(seconds*1.3+id*521.0));
-    color+=lyra(d);
+    color+=night.x*veil*vec3(0.22,0.09,0.20)*billow(d.xz*8.0);
+    color+=night.x*star*step(0.954-0.07*veil,id)*smoothstep(0.22,0.56,h)*(0.62+0.23*sin(seconds*1.3+id*521.0));
+    color+=night.y*lyra(d);
     // Two painted cloud decks share the wind, with gold on the sunward edges.
     for(int i=0;i<2;i++){
         float layer=float(i);
@@ -58,10 +64,10 @@ void main(){
         float n=billow(p);
         float light=billow(p+normalize(sun.xz)*0.085);
         float coverage=smoothstep(0.521,0.623,n)*smoothstep(0.08,0.25,h)*smoothstep(0.09,0.22,r);
-        vec3 body=mix(vec3(1.0,0.64,0.61),vec3(0.55,0.47,0.80),smoothstep(0.22,0.83,h));
-        body=mix(body,vec3(1.0,0.83,0.62),0.64*(1.0-smoothstep(0.555,0.685,n)));
-        body=mix(body,vec3(1.0,0.94,0.72),0.82*smoothstep(0.015,0.135,n-light));
-        color=mix(color,body,coverage*(1.0-layer*0.08));
+        vec3 body=mix(cloud[0],cloud[1],smoothstep(0.22,0.83,h));
+        body=mix(body,cloud[2],0.64*(1.0-smoothstep(0.555,0.685,n)));
+        body=mix(body,cloud[3],0.82*smoothstep(0.015,0.135,n-light));
+        color=mix(color,body,cloudAmount*coverage*(1.0-layer*0.08));
     }
     gl_FragColor=vec4(color,1.0);
 }

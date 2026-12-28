@@ -1,8 +1,9 @@
 use crate::geometry::{Batch, rgb};
+use crate::look::{LAMPS, Look};
 use hill_game::walk::ground;
 use macroquad::prelude::*;
 
-pub fn material(map: Texture2D) -> Material {
+pub fn material(map: Texture2D, look: &Look) -> Material {
     use crate::onkeion::light;
     let material = load_material(
         ShaderSource::Glsl {
@@ -12,6 +13,7 @@ pub fn material(map: Texture2D) -> Material {
  attribute vec2 texcoord;
  uniform mat4 Model, Projection;
  uniform float seconds;
+ uniform vec3 water[2];
  varying lowp vec3 pigment;
  varying highp vec3 surface;
  varying highp vec3 receiver;
@@ -29,7 +31,7 @@ pub fn material(map: Texture2D) -> Material {
     }else if(texcoord.x<0.0){
         float shimmer=0.5+0.5*sin(phase+seconds*2.3);
         p.z+=0.16*sin(phase*0.4+seconds);
-        pigment=mix(vec3(0.22,0.74,0.76),vec3(1.0,0.97,0.71),shimmer*shimmer);
+        pigment=mix(water[0],water[1],shimmer*shimmer);
     }
     receiver=p;
     gl_Position=Projection*Model*vec4(p,1.0);
@@ -46,6 +48,13 @@ pub fn material(map: Texture2D) -> Material {
             uniforms: vec![
                 UniformDesc::new("seconds", UniformType::Float1),
                 UniformDesc::new("sunProjection", UniformType::Float4),
+                UniformDesc::new("water", UniformType::Float3).array(2),
+                UniformDesc::new("tone", UniformType::Float3).array(6),
+                UniformDesc::new("shadeFill", UniformType::Float3),
+                UniformDesc::new("lampAt", UniformType::Float4).array(LAMPS),
+                UniformDesc::new("lampColor", UniformType::Float3).array(LAMPS),
+                UniformDesc::new("lampFade", UniformType::Float2).array(LAMPS),
+                UniformDesc::new("lampCount", UniformType::Float1),
             ],
         },
     )
@@ -54,12 +63,29 @@ pub fn material(map: Texture2D) -> Material {
     material.set_uniform(
         "sunProjection",
         vec4(
-            light::slope().x,
-            light::slope().y,
+            look.slope().x,
+            look.slope().y,
             light::MAP_WIDTH,
             light::MAP_SIZE as f32,
         ),
     );
+    material.set_uniform_array("water", &look.water);
+    let tones = [look.lit, look.half, look.shade].map(|t| [t.scale, t.lift]);
+    material.set_uniform_array("tone", tones.as_flattened());
+    material.set_uniform("shadeFill", look.shade_fill);
+    assert!(look.lamps.len() <= LAMPS, "too many lamps for the shader");
+    let lamp = |i: usize| look.lamps.get(i).copied();
+    let at: [Vec4; LAMPS] =
+        std::array::from_fn(|i| lamp(i).map_or(Vec4::ZERO, |l| l.at.extend(l.near)));
+    let color: [Vec3; LAMPS] =
+        std::array::from_fn(|i| lamp(i).map_or(Vec3::ZERO, |l| l.color * l.strength));
+    let fade: [Vec2; LAMPS] = std::array::from_fn(|i| {
+        lamp(i).map_or(Vec2::ONE, |l| vec2(l.far, f32::from(u8::from(l.tight))))
+    });
+    material.set_uniform_array("lampAt", &at);
+    material.set_uniform_array("lampColor", &color);
+    material.set_uniform_array("lampFade", &fade);
+    material.set_uniform("lampCount", look.lamps.len() as f32);
     material
 }
 
