@@ -1,5 +1,6 @@
 //! The eight regions beyond Onkeion. Each is a scene in art/regions with a
 //! settings file beside it, both written by art/blender/export_models.py.
+pub mod air;
 mod build;
 mod layout;
 use crate::json::Json;
@@ -18,8 +19,6 @@ pub const NAMES: [&str; 8] = [
     "thelpusa",
 ];
 
-// The light settings below are read once each region has its own look.
-#[allow(dead_code)]
 pub struct LampSetting {
     pub at: Vec3,
     pub color: Color,
@@ -28,7 +27,6 @@ pub struct LampSetting {
 }
 
 /// What a region's model leaves out: where to stand, and its light and air.
-#[allow(dead_code)]
 pub struct Settings {
     pub name: String,
     pub title: String,
@@ -39,6 +37,8 @@ pub struct Settings {
     pub fov: f32,
     /// The ground reaches this far from the middle on x and z.
     pub half_width: f32,
+    /// Only tests walk to it so far.
+    #[allow(dead_code)]
     pub landmark: Vec3,
     /// Sky colors from overhead down to the horizon.
     pub sky: [Color; 3],

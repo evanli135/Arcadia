@@ -3,11 +3,8 @@ use crate::look::{LAMPS, Look};
 use hill_game::walk::ground;
 use macroquad::prelude::*;
 
-pub fn material(map: Texture2D, look: &Look) -> Material {
-    use crate::onkeion::light;
-    let material = load_material(
-        ShaderSource::Glsl {
-            vertex: r#"#version 100
+/// Shared by everything in the world: sways grass and shimmers water.
+const VERTEX: &str = r#"#version 100
  attribute vec3 position;
  attribute vec4 color0;
  attribute vec2 texcoord;
@@ -35,8 +32,106 @@ pub fn material(map: Texture2D, look: &Look) -> Material {
     }
     receiver=p;
     gl_Position=Projection*Model*vec4(p,1.0);
- }"#,
-            fragment: include_str!("paint.frag"),
+ }"#;
+
+fn fog(material: &Material, look: &Look) {
+    if let Some(f) = look.fog {
+        material.set_uniform("fog", vec4(f.start, f.end, f.most, f.mist));
+        material.set_uniform("fogColor", f.color.extend(f.mist_top));
+    }
+}
+
+/// For parts that shine: their own color, swayed and fogged like the rest.
+pub fn glow_material(look: &Look) -> Material {
+    let material = load_material(
+        ShaderSource::Glsl {
+            vertex: VERTEX,
+            fragment: r#"#version 100
+precision highp float;
+varying lowp vec3 pigment;
+varying highp vec3 receiver;
+uniform vec3 eye;
+uniform vec4 fog;
+uniform vec4 fogColor;
+void main(){
+    // Lights carry through fog farther than the things they light.
+    float veil=0.75*fog.z*smoothstep(fog.x,fog.y*1.5,length(receiver-eye));
+    gl_FragColor=vec4(mix(pigment,fogColor.rgb,veil),1.0);
+}"#,
+        },
+        MaterialParams {
+            pipeline_params: miniquad::PipelineParams {
+                depth_test: miniquad::Comparison::LessOrEqual,
+                depth_write: true,
+                ..Default::default()
+            },
+            uniforms: vec![
+                UniformDesc::new("seconds", UniformType::Float1),
+                UniformDesc::new("water", UniformType::Float3).array(2),
+                UniformDesc::new("eye", UniformType::Float3),
+                UniformDesc::new("fog", UniformType::Float4),
+                UniformDesc::new("fogColor", UniformType::Float4),
+            ],
+            ..Default::default()
+        },
+    )
+    .expect("glow shader");
+    material.set_uniform_array("water", &look.water);
+    fog(&material, look);
+    material
+}
+
+/// Soft light added on top of the picture: lamp halos and drifting motes.
+pub fn shine_material() -> Material {
+    use miniquad::{BlendFactor, BlendState, Equation};
+    load_material(
+        ShaderSource::Glsl {
+            vertex: r#"#version 100
+attribute vec3 position;
+attribute vec4 color0;
+uniform mat4 Model, Projection;
+varying lowp vec4 light;
+void main(){
+    light=color0/255.0;
+    gl_Position=Projection*Model*vec4(position,1.0);
+}"#,
+            fragment: r#"#version 100
+precision mediump float;
+varying lowp vec4 light;
+void main(){
+    gl_FragColor=vec4(light.rgb*light.a,1.0);
+}"#,
+        },
+        MaterialParams {
+            pipeline_params: miniquad::PipelineParams {
+                depth_test: miniquad::Comparison::LessOrEqual,
+                depth_write: false,
+                color_blend: Some(BlendState::new(
+                    Equation::Add,
+                    BlendFactor::One,
+                    BlendFactor::One,
+                )),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    )
+    .expect("shine shader")
+}
+
+pub fn material(map: Texture2D, look: &Look) -> Material {
+    // Only regions compile the fog. Onkeion keeps the shader it always had.
+    let fragment = include_str!("paint.frag");
+    let fragment = if look.fog.is_some() {
+        fragment.replacen("#version 100", "#version 100\n#define AIR", 1)
+    } else {
+        fragment.to_string()
+    };
+    use crate::onkeion::light;
+    let material = load_material(
+        ShaderSource::Glsl {
+            vertex: VERTEX,
+            fragment: &fragment,
         },
         MaterialParams {
             pipeline_params: miniquad::PipelineParams {
@@ -55,6 +150,10 @@ pub fn material(map: Texture2D, look: &Look) -> Material {
                 UniformDesc::new("lampColor", UniformType::Float3).array(LAMPS),
                 UniformDesc::new("lampFade", UniformType::Float2).array(LAMPS),
                 UniformDesc::new("lampCount", UniformType::Float1),
+                UniformDesc::new("lampPaint", UniformType::Float1),
+                UniformDesc::new("eye", UniformType::Float3),
+                UniformDesc::new("fog", UniformType::Float4),
+                UniformDesc::new("fogColor", UniformType::Float4),
             ],
         },
     )
@@ -86,6 +185,8 @@ pub fn material(map: Texture2D, look: &Look) -> Material {
     material.set_uniform_array("lampColor", &color);
     material.set_uniform_array("lampFade", &fade);
     material.set_uniform("lampCount", look.lamps.len() as f32);
+    material.set_uniform("lampPaint", look.lamp_paint);
+    fog(&material, look);
     material
 }
 

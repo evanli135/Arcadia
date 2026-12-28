@@ -19,7 +19,11 @@ pub fn dome(m: &mut Batch, look: &Look) {
         let r = d.distance(sun);
         (
             d * 185.,
-            mix(base, rgb(sky.halo), ((-r * 4.8).exp() * 1.32).min(1.)),
+            mix(
+                base,
+                rgb(sky.halo),
+                ((-r * 4.8).exp() * sky.halo_most).min(1.),
+            ),
         )
     };
     for i in 0..192 {

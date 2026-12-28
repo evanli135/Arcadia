@@ -45,6 +45,19 @@ pub struct Haze {
     pub most: fn(Vec3) -> f32,
 }
 
+/// Air that hides distant things, drawn per pixel from where the walker stands.
+#[derive(Clone, Copy)]
+pub struct Fog {
+    pub color: Vec3,
+    /// Nothing is hidden nearer than `start`. The most is hidden from `end`.
+    pub start: f32,
+    pub end: f32,
+    pub most: f32,
+    /// How thickly mist pools near the ground, and the height it reaches.
+    pub mist: f32,
+    pub mist_top: f32,
+}
+
 #[derive(Clone, Copy)]
 pub struct Clouds {
     /// Cloud bodies near the horizon and overhead.
@@ -62,8 +75,9 @@ pub struct Sky {
     pub top: u32,
     /// Blended in overhead by the sky shader.
     pub zenith: Vec3,
-    /// Glow around the sun.
+    /// Glow around the sun, and how strong it is at the sun itself.
     pub halo: u32,
+    pub halo_most: f32,
     /// Angular radius of the sun disk in radians. Zero hides it.
     pub disk: f32,
     /// Brightness of the stars and the dust between them.
@@ -85,8 +99,11 @@ pub struct Look {
     /// Added to dark pigments in shade so they never go grey or black.
     pub shade_fill: Vec3,
     pub lamps: Vec<Lamp>,
+    /// Zero adds a lamp's color flatly. One lets it light the surface's own color.
+    pub lamp_paint: f32,
     pub warmth: Option<Warmth>,
     pub haze: Option<Haze>,
+    pub fog: Option<Fog>,
     pub sky: Sky,
     /// Shown where nothing is drawn.
     pub clear: u32,
@@ -142,6 +159,8 @@ impl Default for Look {
                     tight: false,
                 },
             ],
+            lamp_paint: 0.,
+            fog: None,
             warmth: Some(Warmth {
                 at: vec3(-3., 3., -12.5),
                 reach: 5.5,
@@ -160,6 +179,7 @@ impl Default for Look {
                 top: 0x367fd5,
                 zenith: vec3(0.14, 0.13, 0.44),
                 halo: 0xffdd70,
+                halo_most: 1.32,
                 disk: 0.0375,
                 stars: 1.,
                 lyra: true,

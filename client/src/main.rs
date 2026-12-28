@@ -47,6 +47,8 @@ async fn main() {
     };
     let breeze = breeze::material(scene.shadows.clone(), &scene.look);
     let heavens = onkeion::heavens::material(&scene.look);
+    // Regions fog their lights and add halos. Onkeion draws as it always has.
+    let air = (!scene.home).then(|| (breeze::glow_material(&scene.look), breeze::shine_material()));
     let mut wash = wash::Wash::new();
     let mut river = hill_game::ladon::River::default();
     let mut rapids = river::Rapids::new();
@@ -186,11 +188,23 @@ async fn main() {
         gl_use_default_material();
         set_camera(&depth::Layer(camera(eye), false));
         breeze.set_uniform("seconds", time);
+        breeze.set_uniform("eye", eye);
         gl_use_material(&breeze);
         scene.mesh.draw();
         scene.backdrop.draw();
         gl_use_default_material();
-        scene.glow.draw();
+        if let Some((glow, shine)) = &air {
+            glow.set_uniform("seconds", time);
+            glow.set_uniform("eye", eye);
+            gl_use_material(glow);
+            scene.glow.draw();
+            gl_use_material(shine);
+            region::air::halos(&scene.look.lamps, eye, view).draw();
+            region::air::drift(&scene.motes, time, eye, view).draw();
+            gl_use_default_material();
+        } else {
+            scene.glow.draw();
+        }
         if scene.home {
             rapids.draw(&river);
             onkeion::offering(time).draw();

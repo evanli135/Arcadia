@@ -229,6 +229,7 @@ pub fn build(pantheon: bool) -> Scene {
         field: f,
         mesh: m,
         backdrop: Batch::default(),
+        motes: vec![],
         glow,
         sky: sky(&look),
         shadows,

@@ -12,6 +12,8 @@ pub struct Scene {
     pub backdrop: Batch,
     /// Drawn at full brightness.
     pub glow: Batch,
+    /// Sparks and fireflies that drift. Onkeion has pollen instead.
+    pub motes: Vec<crate::region::air::Mote>,
     pub sky: Batch,
     pub shadows: Texture2D,
     pub look: Look,

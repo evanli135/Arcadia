@@ -53,7 +53,17 @@ impl Batch {
     }
     /// Paints a face in one of three values by how squarely it meets `light`,
     /// a direction of length one.
-    pub fn lit(&mut self, [a, b, c]: [Vec3; 3], colors: [Color; 3], light: Vec3) {
+    pub fn lit(&mut self, points: [Vec3; 3], colors: [Color; 3], light: Vec3) {
+        self.lit_moving(points, colors, light, [Vec2::ZERO; 3]);
+    }
+    /// The same, for a face that sways or shimmers. See `moving_face`.
+    pub fn lit_moving(
+        &mut self,
+        [a, b, c]: [Vec3; 3],
+        colors: [Color; 3],
+        light: Vec3,
+        motion: [Vec2; 3],
+    ) {
         let n = (b - a).cross(c - a).normalize_or_zero();
         // Two-sided procedural faces use the same three paint values.
         let incidence = n.dot(light).abs();
@@ -64,7 +74,7 @@ impl Batch {
         } else {
             1.055
         };
-        self.face([a, b, c], colors.map(|col| tint(col, light)));
+        self.moving_face([a, b, c], colors.map(|col| tint(col, light)), motion);
     }
     pub fn quad(&mut self, a: Vec3, b: Vec3, c: Vec3, d: Vec3, col: Color) {
         self.tri(a, b, c, col);

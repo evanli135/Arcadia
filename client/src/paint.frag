@@ -15,6 +15,15 @@ uniform vec4 lampAt[LAMPS];
 uniform vec3 lampColor[LAMPS];
 uniform vec2 lampFade[LAMPS];
 uniform float lampCount;
+// Regions define AIR for fog and for lamps that light a surface's own color.
+// Onkeion leaves it out, so its shader is the one it has always had.
+#ifdef AIR
+uniform float lampPaint;
+// Where the walker's eye is. Start, end, most and mist; color and mist height.
+uniform vec3 eye;
+uniform vec4 fog;
+uniform vec4 fogColor;
+#endif
 
 float coverage(vec2 cell,float y){
     vec2 bytes=texture2D(SunMap,(cell+0.5)/sunProjection.w).rg;
@@ -77,8 +86,20 @@ void main(){
     for(int i=0;i<LAMPS;i++){
         if(float(i)>=lampCount)break;
         float near=1.0-smoothstep(lampAt[i].w,lampFade[i].x,length(surface-lampAt[i].xyz));
-        c+=lampColor[i]*mix(near,near*near,lampFade[i].y);
+        vec3 lamp=lampColor[i]*mix(near,near*near,lampFade[i].y);
+#ifdef AIR
+        lamp*=mix(vec3(1.0),pigment*1.5+0.12,lampPaint);
+#endif
+        c+=lamp;
     }
     c+=distanceFade*paint*(0.45+0.55*c);
+#ifdef AIR
+    // Distance fog, and mist that pools on low ground a little way off.
+    float away=length(receiver-eye);
+    float veil=fog.z*smoothstep(fog.x,fog.y,away);
+    float low=clamp(1.0-receiver.y/fogColor.w,0.0,1.0);
+    veil=max(veil,fog.w*low*smoothstep(3.0,24.0,away));
+    c=mix(c,fogColor.rgb,veil);
+#endif
     gl_FragColor=vec4(c,1.0);
 }
