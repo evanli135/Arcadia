@@ -16,7 +16,7 @@ pub struct Mote {
 pub fn motes(parts: &[Part]) -> Vec<Mote> {
     let mut out = vec![];
     for part in parts.iter().filter(|p| p.node.starts_with("motes_")) {
-        for gem in part.triangles.chunks_exact(8) {
+        for gem in part.triangles.as_chunks::<8>().0 {
             let points = gem.iter().flat_map(|t| t.points);
             let (lo, hi) = points.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), p| {
                 (lo.min(p), hi.max(p))
