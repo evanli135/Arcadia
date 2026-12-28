@@ -8,8 +8,10 @@
 //! said. Everything else here only decides which entry is due.
 use crate::atlas;
 
-/// Ticks from sowing to ripe barley, at the physics rate.
+/// Ticks from sowing to ripe barley, at the physics rate. The undying wheat
+/// takes twice as long.
 pub const GROWTH: u32 = 25 * hill_engine::PHYSICS_HZ;
+pub const GOLDEN_GROWTH: u32 = 2 * GROWTH;
 pub const PLOTS: usize = 6;
 /// What one plot gives, what Ploutos pays for a sheaf and asks for a seed.
 pub const YIELD: u32 = 2;
@@ -17,6 +19,9 @@ pub const PRICE: u32 = 3;
 pub const SEED_COST: u32 = 1;
 /// A bronze xiphos. With it each blow counts for two.
 pub const SWORD_COST: u32 = 20;
+/// What it costs to mend a broken gate, and what a god gives on first meeting.
+pub const MEND_COST: u32 = 3;
+pub const FAVOR: u32 = 5;
 /// How long a spoken line stays up, in ticks.
 const HEARD: u32 = 9 * hill_engine::PHYSICS_HZ;
 
@@ -26,6 +31,9 @@ pub enum Plot {
     Bare,
     Growing(u32),
     Ripe,
+    /// The undying wheat, growing and ripe.
+    Golden(u32),
+    GoldenRipe,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -34,6 +42,17 @@ pub struct Purse {
     pub sheaves: u32,
     pub drachmae: u32,
     pub sword: bool,
+    /// The one seed the veiled daughter gives, and the sheaf it becomes.
+    pub golden_seed: bool,
+    pub ambrosia: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Gate {
+    #[default]
+    Open,
+    Shut,
+    Broken,
 }
 
 /// Where the story stands. Each chapter names what the player should do next.
@@ -46,14 +65,77 @@ pub enum Chapter {
     Reaping,
     Carrying,
     Returning,
-    /// The first harvest is sold and reported. The player farms as they please.
+    /// The first harvest is sold. The village still has to be kept safe.
     Settled,
+    /// Sent south for the undying seed.
+    Errand,
+    Golden,
+    Tending,
+    Gleaning,
+    Offering,
+    /// The end. The monsters stay away and the farm is the player's.
+    Peace,
 }
+
+const CHAPTERS: [Chapter; 13] = [
+    Chapter::Arrival,
+    Chapter::Sowing,
+    Chapter::Waiting,
+    Chapter::Reaping,
+    Chapter::Carrying,
+    Chapter::Returning,
+    Chapter::Settled,
+    Chapter::Errand,
+    Chapter::Golden,
+    Chapter::Tending,
+    Chapter::Gleaning,
+    Chapter::Offering,
+    Chapter::Peace,
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Who {
     Demeter,
     Ploutos,
+    /// Demeter's second daughter, whose name is not spoken.
+    Daughter,
+    Persephone,
+    Poseidon,
+    Artemis,
+    Pan,
+    Hephaestus,
+    Ares,
+}
+
+impl Who {
+    /// The god a model from the art kit shows, by its file name.
+    pub fn of(model: &str) -> Option<Self> {
+        Some(match model {
+            "god_demeter" => Who::Demeter,
+            "god_ploutos" => Who::Ploutos,
+            "god_unnamed_daughter" => Who::Daughter,
+            "god_persephone" => Who::Persephone,
+            "god_poseidon" => Who::Poseidon,
+            "god_artemis" => Who::Artemis,
+            "god_pan" => Who::Pan,
+            "god_hephaestus" => Who::Hephaestus,
+            "god_ares" => Who::Ares,
+            _ => return None,
+        })
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Who::Demeter => "Demeter",
+            Who::Ploutos => "Ploutos",
+            Who::Daughter => "the veiled daughter",
+            Who::Persephone => "Persephone",
+            Who::Poseidon => "Poseidon",
+            Who::Artemis => "Artemis",
+            Who::Pan => "Pan",
+            Who::Hephaestus => "Hephaestus",
+            Who::Ares => "Ares",
+        }
+    }
 }
 
 /// Something the player can do where they stand.
@@ -62,6 +144,8 @@ pub enum Deed {
     Greet(Who),
     Sow(usize),
     Reap(usize),
+    /// Shut, open or mend the east gate.
+    Gate,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -93,7 +177,73 @@ pub enum Cue {
     Driven,
     Fed,
     SwordBought,
+    KeepThemSafe,
+    Errand,
+    ErrandAgain,
+    Veiled,
+    VeiledSilent,
+    GoldSown,
+    GoldRipe,
+    GoldReaped,
+    Ending,
+    GateShut,
+    GateOpened,
+    GateMended,
+    GateBroke,
+    Battering,
+    Persephone,
+    Poseidon,
+    Artemis,
+    Pan,
+    Hephaestus,
+    Ares,
 }
+
+pub const CUES: [Cue; 40] = {
+    use Cue::*;
+    [
+        Welcome,
+        SeedsAgain,
+        Sown,
+        Ripe,
+        Reaped,
+        Vale,
+        Thelpusa,
+        FirstSale,
+        Sale,
+        SeedBought,
+        NothingToSell,
+        Report,
+        Blessing,
+        Wolf,
+        Boar,
+        Crab,
+        Taken,
+        Driven,
+        Fed,
+        SwordBought,
+        KeepThemSafe,
+        Errand,
+        ErrandAgain,
+        Veiled,
+        VeiledSilent,
+        GoldSown,
+        GoldRipe,
+        GoldReaped,
+        Ending,
+        GateShut,
+        GateOpened,
+        GateMended,
+        GateBroke,
+        Battering,
+        Persephone,
+        Poseidon,
+        Artemis,
+        Pan,
+        Hephaestus,
+        Ares,
+    ]
+};
 
 pub fn say(cue: Cue) -> Line {
     use Cue::*;
@@ -135,7 +285,7 @@ pub fn say(cue: Cue) -> Line {
         ),
         Report => (
             "Demeter",
-            "Sold, and at a fair price? Then Onkeion eats this winter. Keep the plots full. The roads are open to you.",
+            "Sold, and at a fair price? Then Onkeion eats this winter. But fed people draw hungry things. Keep them safe, then come back to me.",
         ),
         Blessing => ("Demeter", "The ground remembers who tends it."),
         Wolf => (
@@ -144,7 +294,7 @@ pub fn say(cue: Cue) -> Line {
         ),
         Boar => (
             "",
-            "The Erymanthian boar is through the east gate. Strike it with F before it reaches the village.",
+            "The Erymanthian boar is at the east gate. Strike it with F before it reaches the village.",
         ),
         Crab => (
             "",
@@ -163,6 +313,71 @@ pub fn say(cue: Cue) -> Line {
             "Ploutos",
             "A xiphos, leaf-bladed, good bronze. Wealth that cannot defend itself is only bait.",
         ),
+        KeepThemSafe => (
+            "Demeter",
+            "Not yet. Something will come down the road for my people. Send it back the way it came, then speak to me.",
+        ),
+        Errand => (
+            "Demeter",
+            "You have fed them and kept them. One thing more. I have a second daughter, below, in the Sunless Garden. Her name is not spoken. She keeps a grain that does not die. Take the south road and ask her for it.",
+        ),
+        ErrandAgain => ("Demeter", "South, and down. She will know who sent you."),
+        Veiled => (
+            "The veiled daughter",
+            "My mother sends a farmer and not a hero. Good. Heroes take. Here is one seed. Sow it where barley grew, and guard it. It ripens gold.",
+        ),
+        VeiledSilent => ("", "She does not turn her veil toward you."),
+        GoldSown => (
+            "",
+            "The seed takes at once. It will be slow to ripen. The monsters will not wait for it.",
+        ),
+        GoldRipe => (
+            "",
+            "The undying wheat is ripe. It shines like the lamps of the Garden.",
+        ),
+        GoldReaped => ("", "One sheaf, heavy as bronze. Take it to Demeter."),
+        Ending => (
+            "Demeter",
+            "Ambrosial wheat, grown in Arcadian ground by mortal hands. While it seeds here nothing that hungers will cross the wall. I came to this valley grieving. You have made it a home. Onkeion is yours.",
+        ),
+        GateShut => (
+            "",
+            "The gate is shut and barred. Nothing comes through without breaking it.",
+        ),
+        GateOpened => ("", "The gate stands open."),
+        GateMended => (
+            "",
+            "New bars, new hinges. The gate is whole and stands open.",
+        ),
+        GateBroke => (
+            "",
+            "The bars give way. The gate is broken and it is through.",
+        ),
+        Battering => ("", "Something is battering at the east gate."),
+        Persephone => (
+            "Persephone",
+            "You farm for my mother. Tell her the asphodel is in flower, and that I am well for half of every year. Take this for the road.",
+        ),
+        Poseidon => (
+            "Poseidon",
+            "The Ladon is mine and so are its horses. Your goddess and I have an old quarrel. Her farmer I have no quarrel with. Here.",
+        ),
+        Artemis => (
+            "Artemis",
+            "I was raised in these woods and I count every deer. Take what the fields give you and leave the hind alone. This is for keeping wolves off the villagers.",
+        ),
+        Pan => (
+            "Pan",
+            "Arcadia was mine before there were farms in it. I do not mind farms. They bring goats. A coin for a neighbor.",
+        ),
+        Hephaestus => (
+            "Hephaestus",
+            "They threw me off a mountain and I landed on my feet, more or less. Bronze from this forge holds an edge. Something toward a sword.",
+        ),
+        Ares => (
+            "Ares",
+            "A farmer who hits things with a sickle. I have seen worse soldiers. Buy something sharper.",
+        ),
     };
     Line { speaker, words }
 }
@@ -172,6 +387,11 @@ pub struct Tale {
     pub chapter: Chapter,
     pub purse: Purse,
     pub plots: [Plot; PLOTS],
+    pub gate: Gate,
+    /// Monsters driven off so far.
+    pub driven: u32,
+    /// Which of the other gods have given their favor, one bit each.
+    met: u32,
     /// The line being spoken and the ticks it has left.
     spoken: Option<(Cue, u32)>,
     seen_vale: bool,
@@ -188,11 +408,26 @@ impl Tale {
             Chapter::Reaping => "Reap the barley",
             Chapter::Carrying => "Carry the barley east to Ploutos in Thelpusa",
             Chapter::Returning => "Tell Demeter the harvest is sold",
-            Chapter::Settled => "Farm, sell and explore as you like",
+            Chapter::Settled if self.driven == 0 => {
+                "Drive off a monster. Keep farming until one comes"
+            }
+            Chapter::Settled => "Speak with Demeter",
+            Chapter::Errand => {
+                "Take the south road to the Sunless Garden and find the veiled daughter"
+            }
+            Chapter::Golden => "Sow the undying seed in a bare plot at Onkeion",
+            Chapter::Tending => "Guard the village until the undying wheat ripens",
+            Chapter::Gleaning => "Reap the undying wheat",
+            Chapter::Offering => "Bring the ambrosial wheat to Demeter",
+            Chapter::Peace => "The story is told. Onkeion is yours",
         }
     }
     pub fn line(&self) -> Option<Line> {
         self.spoken.map(|(cue, _)| say(cue))
+    }
+    /// True once the story has ended. No more monsters come.
+    pub fn at_peace(&self) -> bool {
+        self.chapter == Chapter::Peace
     }
     fn wants_sword(&self) -> bool {
         !self.purse.sword && self.purse.drachmae >= SWORD_COST
@@ -201,8 +436,19 @@ impl Tale {
     pub fn blows(&self) -> u32 {
         if self.purse.sword { 2 } else { 1 }
     }
+    /// A monster has been driven off, and the village pays.
+    pub fn drove(&mut self, bounty: u32) {
+        self.driven += 1;
+        self.purse.drachmae += bounty;
+        self.speak(Cue::Driven);
+    }
+    /// A monster has broken the shut gate.
+    pub fn gate_broke(&mut self) {
+        self.gate = Gate::Broken;
+        self.speak(Cue::GateBroke);
+    }
 
-    /// Everything worth keeping between runs, as lines of `key value`.
+    /// Everything worth keeping between runs, as lines of a key and numbers.
     pub fn save(&self) -> String {
         let plots: Vec<String> = self
             .plots
@@ -211,17 +457,28 @@ impl Tale {
                 Plot::Bare => "bare".to_string(),
                 Plot::Growing(age) => age.to_string(),
                 Plot::Ripe => "ripe".to_string(),
+                Plot::Golden(age) => format!("g{age}"),
+                Plot::GoldenRipe => "gold".to_string(),
             })
             .collect();
+        let p = self.purse;
         format!(
-            "arcadia 1\nchapter {}\nseeds {}\nsheaves {}\ndrachmae {}\nsword {}\nseen {} {}\nplots {}\n",
-            self.chapter as u8,
-            self.purse.seeds,
-            self.purse.sheaves,
-            self.purse.drachmae,
-            self.purse.sword as u8,
+            "arcadia 2\nchapter {}\npurse {} {} {}\nflags {} {} {} {} {}\ngate {}\nmet {}\ndriven {}\nplots {}\n",
+            CHAPTERS
+                .iter()
+                .position(|c| *c == self.chapter)
+                .unwrap_or(0),
+            p.seeds,
+            p.sheaves,
+            p.drachmae,
+            p.sword as u8,
+            p.golden_seed as u8,
+            p.ambrosia as u8,
             self.seen_vale as u8,
             self.seen_town as u8,
+            self.gate as u8,
+            self.met,
+            self.driven,
             plots.join(" ")
         )
     }
@@ -230,51 +487,59 @@ impl Tale {
     /// starts the story over instead of half of it.
     pub fn load(text: &str) -> Option<Self> {
         let mut lines = text.lines();
-        if lines.next()? != "arcadia 1" {
+        if lines.next()? != "arcadia 2" {
             return None;
         }
-        let mut field = |key: &str| -> Option<Vec<&str>> {
+        let mut words = |key: &str, count: usize| -> Option<Vec<&str>> {
             let mut words = lines.next()?.split(' ');
-            (words.next()? == key).then(|| words.collect())
+            let found: Vec<&str> = (words.next()? == key).then(|| words.collect())?;
+            (found.len() == count).then_some(found)
         };
-        let number = |words: &[&str], i: usize| words.get(i)?.parse::<u32>().ok();
-        let chapter = match number(&field("chapter")?, 0)? {
-            0 => Chapter::Arrival,
-            1 => Chapter::Sowing,
-            2 => Chapter::Waiting,
-            3 => Chapter::Reaping,
-            4 => Chapter::Carrying,
-            5 => Chapter::Returning,
-            6 => Chapter::Settled,
+        let mut numbers = |key: &str, count: usize| -> Option<Vec<u32>> {
+            words(key, count)?.iter().map(|w| w.parse().ok()).collect()
+        };
+        let chapter = *CHAPTERS.get(numbers("chapter", 1)?[0] as usize)?;
+        let purse = numbers("purse", 3)?;
+        let flags = numbers("flags", 5)?;
+        if flags.iter().any(|f| *f > 1) {
+            return None;
+        }
+        let gate = match numbers("gate", 1)?[0] {
+            0 => Gate::Open,
+            1 => Gate::Shut,
+            2 => Gate::Broken,
             _ => return None,
         };
-        let purse = Purse {
-            seeds: number(&field("seeds")?, 0)?,
-            sheaves: number(&field("sheaves")?, 0)?,
-            drachmae: number(&field("drachmae")?, 0)?,
-            sword: number(&field("sword")?, 0)? == 1,
-        };
-        let seen = field("seen")?;
-        let (seen_vale, seen_town) = (number(&seen, 0)? == 1, number(&seen, 1)? == 1);
-        let words = field("plots")?;
-        if words.len() != PLOTS {
-            return None;
-        }
+        let met = numbers("met", 1)?[0];
+        let driven = numbers("driven", 1)?[0];
         let mut plots = [Plot::Bare; PLOTS];
-        for (plot, word) in plots.iter_mut().zip(words) {
+        for (plot, word) in plots.iter_mut().zip(words("plots", PLOTS)?) {
+            let age = |w: &str, most: u32| w.parse::<u32>().ok().filter(|a| *a < most);
             *plot = match word {
                 "bare" => Plot::Bare,
                 "ripe" => Plot::Ripe,
-                age => Plot::Growing(age.parse::<u32>().ok().filter(|a| *a < GROWTH)?),
+                "gold" => Plot::GoldenRipe,
+                w if w.starts_with('g') => Plot::Golden(age(&w[1..], GOLDEN_GROWTH)?),
+                w => Plot::Growing(age(w, GROWTH)?),
             };
         }
         Some(Self {
             chapter,
-            purse,
+            purse: Purse {
+                seeds: purse[0],
+                sheaves: purse[1],
+                drachmae: purse[2],
+                sword: flags[0] == 1,
+                golden_seed: flags[1] == 1,
+                ambrosia: flags[2] == 1,
+            },
             plots,
+            gate,
+            driven,
+            met,
             spoken: None,
-            seen_vale,
-            seen_town,
+            seen_vale: flags[3] == 1,
+            seen_town: flags[4] == 1,
         })
     }
 
@@ -287,16 +552,26 @@ impl Tale {
         cue
     }
 
-    /// One physics tick: barley grows and the spoken line fades.
+    /// One physics tick: crops grow and the spoken line fades.
     pub fn tick(&mut self) {
-        let mut ripened = false;
+        let (mut ripened, mut gold) = (false, false);
         for plot in &mut self.plots {
-            if let Plot::Growing(age) = plot {
-                *age += 1;
-                if *age >= GROWTH {
-                    *plot = Plot::Ripe;
-                    ripened = true;
+            match plot {
+                Plot::Growing(age) => {
+                    *age += 1;
+                    if *age >= GROWTH {
+                        *plot = Plot::Ripe;
+                        ripened = true;
+                    }
                 }
+                Plot::Golden(age) => {
+                    *age += 1;
+                    if *age >= GOLDEN_GROWTH {
+                        *plot = Plot::GoldenRipe;
+                        gold = true;
+                    }
+                }
+                _ => {}
             }
         }
         if let Some((_, left)) = &mut self.spoken {
@@ -312,6 +587,12 @@ impl Tale {
             if !self.plots.iter().any(|p| matches!(p, Plot::Growing(_))) {
                 self.speak(Cue::Ripe);
             }
+        }
+        if gold {
+            if self.chapter == Chapter::Tending {
+                self.chapter = Chapter::Gleaning;
+            }
+            self.speak(Cue::GoldRipe);
         }
     }
 
@@ -333,24 +614,34 @@ impl Tale {
     }
 
     /// The words for the prompt, or `None` if the deed cannot be done now.
-    pub fn offer(&self, deed: Deed) -> Option<&'static str> {
+    pub fn offer(&self, deed: Deed) -> Option<String> {
+        let fixed = |words: &str| Some(words.to_string());
         match deed {
-            Deed::Greet(Who::Demeter) => Some("Speak with Demeter"),
             Deed::Greet(Who::Ploutos) if self.purse.sheaves > 0 => {
-                Some("Sell your barley to Ploutos")
+                fixed("Sell your barley to Ploutos")
             }
             Deed::Greet(Who::Ploutos) if self.wants_sword() => {
-                Some("Buy a bronze sword from Ploutos for 20 drachmae")
+                fixed("Buy a bronze sword from Ploutos for 20 drachmae")
             }
             Deed::Greet(Who::Ploutos) if self.purse.drachmae >= SEED_COST => {
-                Some("Buy barley seed from Ploutos")
+                fixed("Buy barley seed from Ploutos")
             }
-            Deed::Greet(Who::Ploutos) => Some("Speak with Ploutos"),
-            Deed::Sow(i) if self.plots[i] == Plot::Bare && self.purse.seeds > 0 => {
-                Some("Sow barley")
-            }
-            Deed::Reap(i) if self.plots[i] == Plot::Ripe => Some("Reap the barley"),
-            _ => None,
+            Deed::Greet(who) => Some(format!("Speak with {}", who.name())),
+            Deed::Sow(i) if self.plots[i] != Plot::Bare => None,
+            Deed::Sow(_) if self.purse.golden_seed => fixed("Sow the undying seed"),
+            Deed::Sow(_) if self.purse.seeds > 0 => fixed("Sow barley"),
+            Deed::Sow(_) => None,
+            Deed::Reap(i) if self.plots[i] == Plot::Ripe => fixed("Reap the barley"),
+            Deed::Reap(i) if self.plots[i] == Plot::GoldenRipe => fixed("Reap the undying wheat"),
+            Deed::Reap(_) => None,
+            Deed::Gate => match self.gate {
+                Gate::Open => fixed("Shut the gate"),
+                Gate::Shut => fixed("Open the gate"),
+                Gate::Broken if self.purse.drachmae >= MEND_COST => {
+                    fixed("Mend the gate for 3 drachmae")
+                }
+                Gate::Broken => None,
+            },
         }
     }
 
@@ -371,7 +662,20 @@ impl Tale {
                     self.chapter = Chapter::Settled;
                     Cue::Report
                 }
-                Chapter::Settled => Cue::Blessing,
+                Chapter::Settled if self.driven == 0 => Cue::KeepThemSafe,
+                Chapter::Settled => {
+                    self.chapter = Chapter::Errand;
+                    Cue::Errand
+                }
+                Chapter::Errand | Chapter::Golden | Chapter::Tending | Chapter::Gleaning => {
+                    Cue::ErrandAgain
+                }
+                Chapter::Offering => {
+                    self.purse.ambrosia = false;
+                    self.chapter = Chapter::Peace;
+                    Cue::Ending
+                }
+                Chapter::Peace => Cue::Blessing,
             },
             Deed::Greet(Who::Ploutos) => {
                 if self.purse.sheaves > 0 {
@@ -399,6 +703,37 @@ impl Tale {
                     Cue::NothingToSell
                 }
             }
+            Deed::Greet(Who::Daughter) => {
+                if self.chapter != Chapter::Errand {
+                    Cue::VeiledSilent
+                } else {
+                    self.purse.golden_seed = true;
+                    self.chapter = Chapter::Golden;
+                    Cue::Veiled
+                }
+            }
+            Deed::Greet(who) => {
+                // Each of the others gives a little silver the first time.
+                let bit = 1 << who as u32;
+                if self.met & bit == 0 {
+                    self.met |= bit;
+                    self.purse.drachmae += FAVOR;
+                }
+                match who {
+                    Who::Persephone => Cue::Persephone,
+                    Who::Poseidon => Cue::Poseidon,
+                    Who::Artemis => Cue::Artemis,
+                    Who::Pan => Cue::Pan,
+                    Who::Hephaestus => Cue::Hephaestus,
+                    _ => Cue::Ares,
+                }
+            }
+            Deed::Sow(i) if self.purse.golden_seed => {
+                self.purse.golden_seed = false;
+                self.plots[i] = Plot::Golden(0);
+                self.chapter = Chapter::Tending;
+                Cue::GoldSown
+            }
             Deed::Sow(i) => {
                 self.purse.seeds -= 1;
                 self.plots[i] = Plot::Growing(0);
@@ -412,6 +747,12 @@ impl Tale {
                 self.chapter = Chapter::Waiting;
                 Cue::Sown
             }
+            Deed::Reap(i) if self.plots[i] == Plot::GoldenRipe => {
+                self.plots[i] = Plot::Bare;
+                self.purse.ambrosia = true;
+                self.chapter = Chapter::Offering;
+                Cue::GoldReaped
+            }
             Deed::Reap(i) => {
                 self.plots[i] = Plot::Bare;
                 self.purse.sheaves += YIELD;
@@ -421,6 +762,21 @@ impl Tale {
                 self.chapter = Chapter::Carrying;
                 Cue::Reaped
             }
+            Deed::Gate => match self.gate {
+                Gate::Open => {
+                    self.gate = Gate::Shut;
+                    Cue::GateShut
+                }
+                Gate::Shut => {
+                    self.gate = Gate::Open;
+                    Cue::GateOpened
+                }
+                Gate::Broken => {
+                    self.purse.drachmae -= MEND_COST;
+                    self.gate = Gate::Open;
+                    Cue::GateMended
+                }
+            },
         };
         Some(self.speak(cue))
     }
@@ -524,7 +880,7 @@ mod tests {
             "",
             "arcadia 2\n",
             &saved.replace("plots", "plot"),
-            &saved.replace("chapter 1", "chapter 9"),
+            &saved.replace("chapter 1", "chapter 99"),
             &saved[..saved.len() - 9],
         ] {
             assert!(Tale::load(bad).is_none(), "{bad:?}");
@@ -555,31 +911,83 @@ mod tests {
         assert!(t.line().is_some());
         t.tick();
         assert_eq!(t.line(), None);
-        use Cue::*;
-        for cue in [
-            Welcome,
-            SeedsAgain,
-            Sown,
-            Ripe,
-            Reaped,
-            Vale,
-            Thelpusa,
-            FirstSale,
-            Sale,
-            SeedBought,
-            NothingToSell,
-            Report,
-            Blessing,
-            Wolf,
-            Boar,
-            Crab,
-            Taken,
-            Driven,
-            Fed,
-            SwordBought,
-        ] {
+        for cue in CUES {
             let words = say(cue).words;
-            assert!(words.len() > 10 && words.len() < 200, "{cue:?}");
+            assert!(words.len() > 10 && words.len() < 230, "{cue:?}");
         }
+    }
+
+    #[test]
+    fn the_second_act_runs_from_the_first_monster_to_the_ending() {
+        let mut t = Tale {
+            chapter: Chapter::Settled,
+            ..Tale::default()
+        };
+        // Demeter waits until the village has been defended once.
+        assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::KeepThemSafe));
+        assert_eq!(t.act(Deed::Greet(Who::Daughter)), Some(Cue::VeiledSilent));
+        t.drove(6);
+        assert_eq!((t.driven, t.purse.drachmae), (1, 6));
+        assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::Errand));
+        assert_eq!(t.act(Deed::Greet(Who::Daughter)), Some(Cue::Veiled));
+        assert!(t.purse.golden_seed);
+        // The undying seed goes in ahead of any barley in the purse.
+        t.purse.seeds = 2;
+        assert_eq!(
+            t.offer(Deed::Sow(3)).as_deref(),
+            Some("Sow the undying seed")
+        );
+        assert_eq!(t.act(Deed::Sow(3)), Some(Cue::GoldSown));
+        assert_eq!((t.purse.seeds, t.chapter), (2, Chapter::Tending));
+        for _ in 0..GOLDEN_GROWTH - 1 {
+            t.tick();
+        }
+        assert_eq!(t.offer(Deed::Reap(3)), None);
+        t.tick();
+        assert_eq!(
+            (t.plots[3], t.chapter),
+            (Plot::GoldenRipe, Chapter::Gleaning)
+        );
+        assert_eq!(t.act(Deed::Reap(3)), Some(Cue::GoldReaped));
+        assert!(t.purse.ambrosia && !t.at_peace());
+        assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::Ending));
+        assert!(t.at_peace() && !t.purse.ambrosia);
+        assert_eq!(t.act(Deed::Greet(Who::Demeter)), Some(Cue::Blessing));
+    }
+
+    #[test]
+    fn the_gate_shuts_opens_breaks_and_is_mended() {
+        let mut t = Tale::default();
+        assert_eq!(t.act(Deed::Gate), Some(Cue::GateShut));
+        assert_eq!(t.gate, Gate::Shut);
+        assert_eq!(t.act(Deed::Gate), Some(Cue::GateOpened));
+        t.act(Deed::Gate);
+        t.gate_broke();
+        // Mending costs silver the player does not have yet.
+        assert_eq!(t.offer(Deed::Gate), None);
+        t.purse.drachmae = 5;
+        assert_eq!(t.act(Deed::Gate), Some(Cue::GateMended));
+        assert_eq!((t.gate, t.purse.drachmae), (Gate::Open, 2));
+    }
+
+    #[test]
+    fn each_god_gives_a_favor_once() {
+        let mut t = Tale::default();
+        for (who, cue) in [
+            (Who::Persephone, Cue::Persephone),
+            (Who::Poseidon, Cue::Poseidon),
+            (Who::Artemis, Cue::Artemis),
+            (Who::Pan, Cue::Pan),
+            (Who::Hephaestus, Cue::Hephaestus),
+            (Who::Ares, Cue::Ares),
+        ] {
+            let before = t.purse.drachmae;
+            assert_eq!(t.act(Deed::Greet(who)), Some(cue));
+            assert_eq!(t.purse.drachmae, before + FAVOR);
+            assert_eq!(t.act(Deed::Greet(who)), Some(cue));
+            assert_eq!(t.purse.drachmae, before + FAVOR);
+        }
+        assert_eq!(Who::of("god_unnamed_daughter"), Some(Who::Daughter));
+        assert_eq!(Who::of("villager_child"), None);
     }
 }

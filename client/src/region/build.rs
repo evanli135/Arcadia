@@ -118,7 +118,11 @@ pub fn build(name: &str) -> Result<Scene, String> {
     // Small plants go in their own batches so they can be left out far away.
     let (mut plants, mut plant_glow) = (Batch::default(), Batch::default());
     let (mut water, mut wet) = (Vec3::ZERO, 0.);
+    let mut people: Vec<(String, Vec3)> = vec![];
     for part in &parts {
+        if part.node.starts_with("god_") && !people.iter().any(|p| p.1 == part.origin) {
+            people.push((part.node.clone(), part.origin));
+        }
         let kind = layout::kind(part);
         // The breeze shader bends a point by its first UV and times it by the
         // second, so a whole plant leans together and its tip moves most.
@@ -180,6 +184,7 @@ pub fn build(name: &str) -> Result<Scene, String> {
         backdrop,
         glow: Batch::default(),
         motes: air::motes(&parts),
+        people,
         movers: vec![],
         sky,
         shadows,

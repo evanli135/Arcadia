@@ -22,6 +22,8 @@ pub struct Scene {
     pub motes: Vec<crate::region::air::Mote>,
     /// Parts of residents that move a little. Only Onkeion has any so far.
     pub movers: Vec<crate::onkeion::life::Mover>,
+    /// Gods the art placed here, by model name, and where each stands.
+    pub people: Vec<(String, Vec3)>,
     pub sky: Batch,
     pub shadows: Texture2D,
     pub look: Look,

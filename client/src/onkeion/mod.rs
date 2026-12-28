@@ -238,6 +238,7 @@ pub fn build(pantheon: bool) -> Scene {
         glow_tiles: Tiles::default(),
         detail: 0.,
         motes: vec![],
+        people: vec![],
         movers,
         glow,
         sky: sky(&look),
@@ -250,11 +251,12 @@ pub fn build(pantheon: bool) -> Scene {
 }
 /// Buildings, trees, crops and vessels.
 /// The wall along the east side, just past where a walker can go, with its
-/// gate standing open where the road to Asphodel Vale leaves.
+/// gateway where the road to Asphodel Vale leaves. The doors are drawn by the
+/// story, since they open and shut.
 fn wall(m: &mut Batch, f: &Field) {
-    const EAST: f32 = 20.1;
+    use gate::EAST;
     let (_, gate) = hill_game::atlas::exit(f, hill_game::atlas::Side::East);
-    let (stone, dark, wood) = (0xc9b8a8, 0xa8968c, 0x6a3c2c);
+    let (stone, dark) = (0xc9b8a8, 0xa8968c);
     let foot = |z: f32| base(EAST, z);
     // Courses of stone in 2 m lengths, with a merlon on every other one.
     let mut z = -38.;
@@ -285,11 +287,6 @@ fn wall(m: &mut Batch, f: &Field) {
         m.block(tower + Y * 2.3, vec3(1.7, 5.6, 1.7), stone);
         m.block(tower + Y * 5.3, vec3(2.0, 0.5, 2.0), dark);
         m.block(tower + Y * 5.8, vec3(0.7, 0.6, 0.7), 0xffc83d);
-        let hinge = at + Z * side * 1.6 + X * 0.5;
-        m.block(hinge + X * 0.8 + Y * 1.6, vec3(1.6, 3.2, 0.16), wood);
-        for y in [0.6, 1.6, 2.6] {
-            m.block(hinge + X * 0.8 + Y * y, vec3(1.64, 0.14, 0.2), 0x3a2a4a);
-        }
     }
     m.block(at + Y * 3.9, vec3(1.1, 0.9, 3.4), dark);
     m.block(at + Y * 4.5, vec3(0.5, 0.35, 1.2), 0xffc83d);
@@ -365,6 +362,49 @@ fn solids(m: &mut Batch, f: &mut Field) {
     }
 }
 pub use village::offering;
+
+/// The east gate's doors: open, shut or broken.
+pub mod gate {
+    use super::*;
+    /// How far east the wall stands.
+    pub const EAST: f32 = 20.1;
+    const WOOD: u32 = 0x6a3c2c;
+    const IRON: u32 = 0x3a2a4a;
+
+    /// One door, hinged at `hinge` and reaching along `along`.
+    fn door(m: &mut Batch, hinge: Vec3, along: Vec3) {
+        let thick = along.cross(Y) * 0.16;
+        let size = |tall: f32, extra: f32| {
+            (along * (1.6 + extra) + Y * tall + thick * (1. + extra * 6.)).abs()
+        };
+        m.block(hinge + along * 0.8 + Y * 1.6, size(3.2, 0.), WOOD);
+        for y in [0.6, 1.6, 2.6] {
+            m.block(hinge + along * 0.8 + Y * y, size(0.14, 0.04), IRON);
+        }
+    }
+
+    /// The doors with the gateway at `z`: standing open, barred, and broken.
+    pub fn doors(z: f32) -> [Batch; 3] {
+        let at = base(EAST, z);
+        let mut out = [Batch::default(), Batch::default(), Batch::default()];
+        for side in [-1., 1.] {
+            let hinge = at + Z * side * 1.6;
+            door(&mut out[0], hinge + X * 0.5, X);
+            door(&mut out[1], hinge, -Z * side);
+        }
+        // Barred: a beam across the shut doors.
+        out[1].block(at - X * 0.14 + Y * 1.5, vec3(0.16, 0.22, 3.0), 0xc9a26a);
+        // Broken: one door hangs open, the other lies in the road.
+        door(&mut out[2], at - Z * 1.6 + X * 0.5, X);
+        out[2].block(at - X * 1.3 + Z * 0.7 + Y * 0.1, vec3(3.2, 0.16, 1.6), WOOD);
+        out[2].block(
+            at - X * 2.4 + Z * 1.9 + Y * 0.08,
+            vec3(0.22, 0.16, 2.2),
+            0xc9a26a,
+        );
+        out
+    }
+}
 
 /// Onkeion's ground and everything solid on it, without the drawing.
 #[cfg(test)]

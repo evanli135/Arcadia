@@ -107,6 +107,7 @@ async fn main() {
         let read = std::fs::read_to_string(SAVE).ok();
         if let Some(tale) = read.as_deref().and_then(hill_game::tale::Tale::load) {
             play.tale = tale;
+            play.known_over = play.tale.at_peace();
             kept = play.tale.save();
         }
     }
@@ -189,8 +190,8 @@ async fn main() {
         // of a place, it takes the road to the next.
         let alive = p.dead_ticks == 0 && !preview;
         let deed = alive.then(|| play.offer(&p)).flatten();
-        if let Some((deed, _)) = deed.filter(|_| is_key_pressed(KeyCode::E)) {
-            play.tale.act(deed);
+        if let Some((deed, _)) = deed.as_ref().filter(|_| is_key_pressed(KeyCode::E)) {
+            play.tale.act(*deed);
         }
         if alive && is_key_pressed(KeyCode::Space) {
             p.jump();
@@ -200,7 +201,8 @@ async fn main() {
         }
         let road = (alive && deed.is_none())
             .then(|| atlas::road_at(&exits, &p))
-            .flatten();
+            .flatten()
+            .filter(|r| !play.barred(&scene, r.0));
         if let Some((side, to)) = road.filter(|_| is_key_pressed(KeyCode::E)) {
             // Building a place takes a few seconds, so say where we are going.
             clear_background(Color::from_hex(0x1e1230));

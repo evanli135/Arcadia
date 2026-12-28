@@ -62,7 +62,7 @@ const LINKS: [(&str, Side, &str); 8] = [
     ("ladon_waters", West, "red_fallow"),
 ];
 
-/// The name shown to the player. The art's spellings, until Hannah and Evan settle them.
+/// The name shown to the player, in the art's spellings.
 pub fn title(place: &str) -> &'static str {
     match place {
         "onkeion" => "Onkeion",

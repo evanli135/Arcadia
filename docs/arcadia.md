@@ -4,7 +4,7 @@ Design proposal for a single-player 3D game set in a mythic ancient Greek Arcadi
 
 ## The first journey
 
-Plow a plot at Onkeion, divert water into it, harvest, load a wagon, pass through the east gate, travel through Asphodel Vale, trade at the street market in Thulpusa and return. A villager keeps working while the player travels. This journey tests whether the same world survives travel, autonomous work and a save halfway through a trip.
+Plow a plot at Onkeion, divert water into it, harvest, load a wagon, pass through the east gate, travel through Asphodel Vale, trade at the street market in Thelpusa and return. A villager keeps working while the player travels. This journey tests whether the same world survives travel, autonomous work and a save halfway through a trip.
 
 ## World topology
 
@@ -14,15 +14,15 @@ Connections show travel routes. Only the four exits of Onkeion have fixed compas
                            Black Crag
                                N
                                |
-Broken Marches — Ladon — W  Onkeion  E — Wall / Gate — Asphodel Vale — Thulpusa
+Broken Marches — Ladon — W  Onkeion  E — Wall / Gate — Asphodel Vale — Thelpusa
                                |                              ├── Silverwood
-                               S                              └── Suning Hills
+                               S                              └── Singing Hills
                            The Hollow
                                |
                          Sunless Garden
 ```
 
-Use Ladon, Broken Marches, Suning Hills and Thulpusa as provisional display names. Keep stable internal IDs independent of spelling. Treat the Garden as a deep area reached through the Hollow. Start with only the eastern exit traversable from home. The near riverbank can support fishing before crossing. Keep Vale branches independently configurable.
+Use Ladon, Broken Marches, Singing Hills and Thelpusa as provisional display names. Keep stable internal IDs independent of spelling. Treat the Garden as a deep area reached through the Hollow. Start with only the eastern exit traversable from home. The near riverbank can support fishing before crossing. Keep Vale branches independently configurable.
 
 Each route records its endpoints, entry transforms, clearance, travel modes, unlock condition and physical barrier. Check access separately for walkers, wagons, herds, climbers and attackers. An intact wall can admit a climber while blocking a wagon. A broken gate changes physical access, never unrelated story flags. Test initial reachability and eventual access to every destination.
 
@@ -33,8 +33,8 @@ Each route records its endpoints, entry transforms, clearance, travel modes, unl
 | Ladon River | Fishing, aquatic spawns, eventual crossing | A monster finds a valid bank exit |
 | Asphodel Vale | Trade road and wall approaches | A wagon and a guard pass through the gate |
 | Silverwood | Hunting and timber | A startled animal escapes around a fallen tree |
-| Suning Hills | Herding and breeding | A flock follows a leader through a narrow opening |
-| Thulpusa | Street market, purchase and barter | Only cargo present at the stall can be exchanged |
+| Singing Hills | Herding and breeding | A flock follows a leader through a narrow opening |
+| Thelpusa | Street market, purchase and barter | Only cargo present at the stall can be exchanged |
 | Broken Marches | Battles beyond the river | Mixed enemies take different routes to a target |
 | The Hollow | Southern passage and mystery | Progress persists on return |
 | Sunless Garden | Hidden encounters | Entry requires reaching the deeper Hollow |

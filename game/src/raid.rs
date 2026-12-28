@@ -45,6 +45,8 @@ pub enum Mood {
     Feeding(u32),
     /// Running for the road it came by.
     Leaving,
+    /// Outside the shut gate, with the ticks left before it gives way.
+    Battering(u32),
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -72,12 +74,17 @@ pub enum Event {
     Took(usize),
     Driven(Kind),
     Fed,
+    /// It has started on the shut gate, and it has broken through.
+    Battering,
+    Broke,
 }
 
 /// Seconds between raids, how long a beast stands over a villager, how far a
 /// blow reaches and how near a beast must be to touch.
 pub const LULL: u32 = 75 * HZ;
 const FEED: u32 = 4 * HZ;
+/// How long a shut gate holds.
+pub const BATTER: u32 = 20 * HZ;
 pub const REACH: f32 = 2.4;
 const TOUCH: f32 = 1.1;
 
@@ -92,11 +99,13 @@ pub struct Raid {
 
 impl Raid {
     /// One physics tick in Onkeion. `villagers` are where they stand.
+    /// `gate_shut` holds up whatever comes by the east road until it breaks in.
     pub fn tick(
         &mut self,
         field: &Field,
         villagers: &[(f32, f32)],
         player: &mut Walker,
+        gate_shut: bool,
     ) -> Option<Event> {
         self.taken.resize(villagers.len(), false);
         let Some(beast) = &mut self.beast else {
@@ -108,13 +117,18 @@ impl Raid {
             let kind = [Kind::Wolf, Kind::Boar, Kind::Crab][self.raids as usize % 3];
             self.raids += 1;
             let home = atlas::exit(field, kind.road());
+            let barred = gate_shut && kind.road() == Side::East;
             self.beast = Some(Beast {
                 kind,
                 x: home.0,
                 z: home.1,
                 facing: 0.,
                 blows_left: kind.nature().0,
-                mood: Mood::Hunting,
+                mood: if barred {
+                    Mood::Battering(BATTER)
+                } else {
+                    Mood::Hunting
+                },
                 stung: 999,
                 home,
                 vx: 0.,
@@ -122,7 +136,11 @@ impl Raid {
                 step: home,
                 think: 0,
             });
-            return Some(Event::Came(kind));
+            return Some(if barred {
+                Event::Battering
+            } else {
+                Event::Came(kind)
+            });
         };
         beast.stung = beast.stung.saturating_add(1);
         let here = (beast.x, beast.z);
@@ -135,6 +153,22 @@ impl Raid {
             .min_by(|a, b| away(*a.1).total_cmp(&away(*b.1)));
         let mut event = None;
         let goal = match beast.mood {
+            Mood::Battering(left) => {
+                // Opening the gate lets it straight in.
+                if left == 0 || !gate_shut {
+                    beast.mood = Mood::Hunting;
+                    if left == 0 {
+                        event = Some(Event::Broke);
+                    }
+                } else {
+                    beast.mood = Mood::Battering(left - 1);
+                    // It throws itself at the bars about once a second.
+                    if left % HZ == 0 {
+                        beast.stung = 0;
+                    }
+                }
+                None
+            }
             Mood::Leaving => {
                 if away(beast.home) < 1.5 {
                     self.beast = None;
@@ -230,7 +264,7 @@ impl Raid {
         beast.vz = dz / gap * 9.;
         beast.stung = 0;
         beast.think = 0;
-        // A blow interrupts its meal.
+        // A blow interrupts its meal, but not its work on the gate.
         if let Mood::Feeding(_) = beast.mood {
             beast.mood = Mood::Hunting;
         }
@@ -257,7 +291,7 @@ mod tests {
         stop: impl Fn(&Raid, Option<Event>) -> bool,
     ) -> u32 {
         for tick in 0..limit {
-            let event = raid.tick(field, &VILLAGERS, player);
+            let event = raid.tick(field, &VILLAGERS, player, false);
             if stop(raid, event) {
                 return tick;
             }
@@ -313,13 +347,13 @@ mod tests {
         let (ax, az, before) = aim(&raid);
         assert_eq!(raid.strike(&player, (ax, az), 1), None);
         for _ in 0..10 {
-            raid.tick(&field, &VILLAGERS, &mut player);
+            raid.tick(&field, &VILLAGERS, &mut player, false);
         }
         let (.., after) = aim(&raid);
         assert!(after > before + 0.4, "knocked from {before} to {after}");
         let mut driven = None;
         for _ in 0..20 * HZ {
-            raid.tick(&field, &VILLAGERS, &mut player);
+            raid.tick(&field, &VILLAGERS, &mut player, false);
             let Some(b) = raid.beast else { break };
             if b.mood == Mood::Leaving {
                 continue;
@@ -348,10 +382,33 @@ mod tests {
         let b = raid.beast.as_mut().unwrap();
         (b.x, b.z) = (14.6, 9.);
         for _ in 0..20 {
-            raid.tick(&field, &VILLAGERS, &mut player);
+            raid.tick(&field, &VILLAGERS, &mut player, false);
             player.step(&field, 0., 0., false, DT);
         }
         assert!(player.x < 13.8, "player is at {}", player.x);
+    }
+
+    #[test]
+    fn a_shut_gate_holds_the_wolf_for_a_while_and_then_breaks() {
+        let field = Field::default();
+        let mut raid = Raid::default();
+        let mut player = Walker::at((-10., 15.));
+        let mut events = vec![];
+        for _ in 0..LULL + BATTER + 5 {
+            events.extend(raid.tick(&field, &VILLAGERS, &mut player, true));
+        }
+        assert_eq!(events, [Event::Battering, Event::Broke]);
+        assert_eq!(raid.beast.unwrap().mood, Mood::Hunting);
+        // The crab does not use the gate, so shutting it does not slow it.
+        let mut raid = Raid {
+            raids: 2,
+            ..Raid::default()
+        };
+        let mut events = vec![];
+        for _ in 0..LULL + 5 {
+            events.extend(raid.tick(&field, &VILLAGERS, &mut player, true));
+        }
+        assert_eq!(events, [Event::Came(Kind::Crab)]);
     }
 
     #[test]

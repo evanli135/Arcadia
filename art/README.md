@@ -30,8 +30,8 @@ Some working names differ from `docs/arcadia.md`:
 | Here | In the design doc |
 |---|---|
 | Ladon Waters | Ladon River |
-| Singing Hills | Suning Hills |
-| Thelpusa | Thulpusa |
+| Singing Hills | Singing Hills |
+| Thelpusa | Thelpusa |
 | Red Fallow | closest to Broken Marches |
 | not modeled yet | The Hollow, and the wall and east gate |
 

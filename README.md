@@ -12,6 +12,10 @@ The first story: speak with Demeter at her temple up the road, sow the six plots
 
 Once the first seed is in the ground, a monster comes to Onkeion every 75 seconds: Lycaon the wolf and the Erymanthian boar through the east gate, the giant crab out of the Ladon. Each makes for the nearest villager and carries them off unless you strike it enough times first (three, five and seven blows). A blow knocks it back, and it knocks you back if it touches you. A beaten monster runs and the village pays you. Taken villagers return when it has gone. Ploutos sells a bronze sword for 20 drachmae, which makes each blow count for two.
 
+The east gate can be shut from the post just inside it. A shut gate holds the wolf or the boar for twenty seconds before it breaks, and a broken gate costs three drachmae to mend. The crab does not use the gate. You cannot take the east road while the gate is shut.
+
+The second act begins once you have driven a monster off: Demeter sends you down the south road to the Sunless Garden, where her veiled daughter gives you one undying seed. Sow it, guard the village for the fifty seconds it takes to ripen, reap it and bring it to Demeter. That ends the story and the raids. The other gods, one in each region, give a few drachmae the first time you speak with them.
+
 Progress is written to `arcadia.save` in the folder the game is run from. Start over with `./hill run -- --new`.
  Arrow keys also look around. Use `./hill run --release` for smoother rendering. Run `./hill run -- --preview` to save the opening view to onkeion.png and exit.
 
@@ -45,4 +49,4 @@ Use a fixed-step simulation with separate presentation and input. Keep MVC for f
 
 ## Arcadia roadmap
 
-See [Arcadia architecture and milestones](docs/arcadia.md) for the proposed world, physics, village simulation, and delivery plan. It supersedes the original development order. The legacy demo’s gold mat is a temporary stand-in for the street market in Thulpusa.
+See [Arcadia architecture and milestones](docs/arcadia.md) for the proposed world, physics, village simulation, and delivery plan. It supersedes the original development order. The legacy demo’s gold mat is a temporary stand-in for the street market in Thelpusa.

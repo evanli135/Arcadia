@@ -4,8 +4,9 @@ use crate::geometry::Batch;
 use crate::glb;
 use crate::onkeion::life::Motion;
 use crate::scene::Scene;
+use hill_game::atlas::{self, Side};
 use hill_game::raid::{Event, Kind, Raid};
-use hill_game::tale::{Chapter, Cue, Deed, GROWTH, PLOTS, Plot, Tale, Who};
+use hill_game::tale::{Chapter, Cue, Deed, GOLDEN_GROWTH, GROWTH, Gate, PLOTS, Plot, Tale, Who};
 use hill_game::walk::{Field, Walker};
 use macroquad::prelude::*;
 
@@ -36,7 +37,9 @@ struct Props {
     spots: Vec<(Deed, (f32, f32), f32)>,
     /// Soil for every plot, then each plot as a sprout, half grown and ripe.
     soil: Batch,
-    crops: Vec<[Batch; 3]>,
+    crops: Vec<[Batch; 6]>,
+    /// The east gate's doors: open, shut and broken.
+    doors: Vec<Batch>,
     lit: Batch,
     glow: Batch,
     /// Where each villager stands, and which mover draws them.
@@ -51,6 +54,10 @@ pub struct Play {
     pub tale: Tale,
     pub raid: Raid,
     props: Props,
+    /// Ticks since the story ended in this sitting, for the closing words.
+    ended: Option<u32>,
+    /// Set when a saved story had already ended, so the words are not repeated.
+    pub known_over: bool,
 }
 
 /// Adds a model standing at `foot`, lit as the scene is.
@@ -103,6 +110,18 @@ impl Play {
                 props
                     .spots
                     .push((Deed::Greet(Who::Demeter), DEMETER, TALK_REACH));
+                // The gate is worked from a post a few steps inside it.
+                let (gx, gz) = atlas::exit(&scene.field, Side::East);
+                props.doors = crate::onkeion::gate::doors(gz).into();
+                let post = open_near(&scene.field, (gx - 4.2, gz + 1.6));
+                let foot = ground(&scene.field, post);
+                props
+                    .soil
+                    .block(foot + vec3(0., 0.55, 0.), vec3(0.22, 1.1, 0.22), 0x6a3c2c);
+                props
+                    .soil
+                    .block(foot + vec3(0., 1.0, 0.), vec3(0.7, 0.12, 0.12), 0xc9a26a);
+                props.spots.push((Deed::Gate, post, 1.5));
                 for (i, mover) in scene.movers.iter().enumerate() {
                     if let Motion::Watch(_) = mover.motion {
                         props.villagers.push((mover.pivot.x, mover.pivot.z));
@@ -135,6 +154,9 @@ impl Play {
                         model!("crops/barley_1"),
                         model!("crops/barley_2"),
                         model!("crops/barley_3"),
+                        model!("crops/ambrosial_wheat_1"),
+                        model!("crops/ambrosial_wheat_2"),
+                        model!("crops/ambrosial_wheat_3"),
                     ];
                     props.crops.push(stages.map(|file: &[u8]| {
                         let (mut lit, mut glow) = (Batch::default(), Batch::default());
@@ -170,6 +192,14 @@ impl Play {
                 stand(&mut props.lit, &mut props.glow, sword, beside, 0.6, scene);
             }
             _ => {}
+        }
+        // The gods the art set down here can be spoken with.
+        for (model, at) in &scene.people {
+            if let Some(who) = Who::of(model) {
+                props
+                    .spots
+                    .push((Deed::Greet(who), (at.x, at.z), TALK_REACH + 1.));
+            }
         }
         // Creatures of each place, set down near where the road comes in.
         // Each is (model, meters east and south of the spawn, degrees turned).
@@ -231,30 +261,49 @@ impl Play {
     /// once there is a crop in the ground worth staying for.
     pub fn tick(&mut self, scene: &mut Scene, p: &mut Walker) {
         self.tale.tick();
+        if let Some(ticks) = &mut self.ended {
+            *ticks += 1;
+        }
         let early = matches!(self.tale.chapter, Chapter::Arrival | Chapter::Sowing);
         if !scene.home || early {
             return;
         }
-        match self.raid.tick(&scene.field, &self.props.villagers, p) {
-            Some(Event::Came(kind)) => self.tale.tell(match kind {
-                Kind::Wolf => Cue::Wolf,
-                Kind::Boar => Cue::Boar,
-                Kind::Crab => Cue::Crab,
-            }),
-            Some(Event::Took(_)) => self.tale.tell(Cue::Taken),
-            Some(Event::Fed) => self.tale.tell(Cue::Fed),
-            _ => {}
+        if self.tale.at_peace() {
+            // Nothing hungry crosses the wall any more. Whoever was taken is home.
+            self.raid = Raid::default();
+            if !self.known_over {
+                self.known_over = true;
+                self.ended = Some(0);
+            }
+        } else {
+            let shut = self.tale.gate == Gate::Shut;
+            match self.raid.tick(&scene.field, &self.props.villagers, p, shut) {
+                Some(Event::Came(kind)) => self.tale.tell(match kind {
+                    Kind::Wolf => Cue::Wolf,
+                    Kind::Boar => Cue::Boar,
+                    Kind::Crab => Cue::Crab,
+                }),
+                Some(Event::Took(_)) => self.tale.tell(Cue::Taken),
+                Some(Event::Fed) => self.tale.tell(Cue::Fed),
+                Some(Event::Battering) => self.tale.tell(Cue::Battering),
+                Some(Event::Broke) => self.tale.gate_broke(),
+                _ => {}
+            }
         }
-        for (taken, &mover) in self.raid.taken.iter().zip(&self.props.movers) {
-            scene.movers[mover].hidden = *taken;
+        for (i, &mover) in self.props.movers.iter().enumerate() {
+            scene.movers[mover].hidden = self.raid.taken.get(i).copied().unwrap_or(false);
         }
+    }
+
+    /// True if the road out by `side` is shut: the east gate, when barred.
+    pub fn barred(&self, scene: &Scene, side: Side) -> bool {
+        scene.home && side == Side::East && self.tale.gate == Gate::Shut
     }
 
     /// The player swings at whatever is in front of them.
     pub fn strike(&mut self, p: &Walker, facing: (f32, f32)) {
         if let Some(Event::Driven(kind)) = self.raid.strike(p, facing, self.tale.blows()) {
-            self.tale.purse.drachmae += kind.nature().2;
-            self.tale.tell(Cue::Driven);
+            self.tale.drove(kind.nature().2);
         }
     }
 
@@ -268,11 +317,21 @@ impl Play {
         };
         // It rears back for a moment when struck.
         let flinch = (1. - b.stung as f32 / 14.).max(0.) * -0.35;
-        let at = vec3(b.x, scene.field.ground(b.x, b.z), b.z);
+        // While it batters the gate it is shown outside the doors, facing in.
+        let outside = matches!(b.mood, hill_game::raid::Mood::Battering(_));
+        let (x, facing) = if outside {
+            (
+                crate::onkeion::gate::EAST + 1.4,
+                -std::f32::consts::FRAC_PI_2,
+            )
+        } else {
+            (b.x, b.facing)
+        };
+        let at = vec3(x, scene.field.ground(x, b.z), b.z);
         let gl = unsafe { get_internal_gl().quad_gl };
         gl.push_model_matrix(
             Mat4::from_translation(at)
-                * Mat4::from_rotation_y(b.facing)
+                * Mat4::from_rotation_y(facing)
                 * Mat4::from_rotation_x(flinch),
         );
         lit.draw();
@@ -281,13 +340,16 @@ impl Play {
     }
 
     /// The nearest thing the player can do here, with the words for it.
-    pub fn offer(&self, p: &Walker) -> Option<(Deed, &'static str)> {
+    pub fn offer(&self, p: &Walker) -> Option<(Deed, String)> {
         self.props
             .spots
             .iter()
             .filter_map(|&(deed, at, reach)| {
                 let away = (p.x - at.0).hypot(p.z - at.1);
-                let words = self.tale.offer(deed).filter(|_| away <= reach)?;
+                if away > reach {
+                    return None;
+                }
+                let words = self.tale.offer(deed)?;
                 Some((away, deed, words))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -308,7 +370,13 @@ impl Play {
                 Plot::Growing(age) if *age < GROWTH / 2 => stages[0].draw(),
                 Plot::Growing(_) => stages[1].draw(),
                 Plot::Ripe => stages[2].draw(),
+                Plot::Golden(age) if *age < GOLDEN_GROWTH / 2 => stages[3].draw(),
+                Plot::Golden(_) => stages[4].draw(),
+                Plot::GoldenRipe => stages[5].draw(),
             }
+        }
+        if let Some(doors) = self.props.doors.get(self.tale.gate as usize) {
+            doors.draw();
         }
     }
 
@@ -317,12 +385,40 @@ impl Play {
         let panel = Color::new(0.1, 0.08, 0.12, 0.72);
         let purse = self.tale.purse;
         let purse = format!(
-            "Seed {}    Barley {}    Drachmae {}{}",
+            "Seed {}    Barley {}    Drachmae {}{}{}{}",
             purse.seeds,
             purse.sheaves,
             purse.drachmae,
-            if purse.sword { "    Sword" } else { "" }
+            if purse.sword { "    Sword" } else { "" },
+            if purse.golden_seed {
+                "    Undying seed"
+            } else {
+                ""
+            },
+            if purse.ambrosia {
+                "    Ambrosial wheat"
+            } else {
+                ""
+            }
         );
+        // The closing words, for twenty seconds after the last line is earned.
+        if self.ended.is_some_and(|t| t < 20 * 60) {
+            let title = "ARCADIA";
+            let under =
+                "Onkeion is fed, kept and at peace. The farm is yours for as long as you like.";
+            let wide = measure_text(title, None, 64, 1.).width;
+            let (cx, y) = (screen_width() * 0.5, screen_height() * 0.3);
+            let under_wide = measure_text(under, None, 22, 1.).width;
+            draw_rectangle(
+                cx - under_wide * 0.5 - 24.,
+                y - 64.,
+                under_wide + 48.,
+                124.,
+                panel,
+            );
+            draw_text(title, cx - wide * 0.5, y, 64., Color::from_hex(0xffc83d));
+            draw_text(under, cx - under_wide * 0.5, y + 38., 22., WHITE);
+        }
         let wide = measure_text(self.tale.goal(), None, 20, 1.)
             .width
             .max(measure_text(&purse, None, 18, 1.).width);
