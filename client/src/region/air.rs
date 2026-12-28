@@ -49,7 +49,8 @@ pub fn drift(motes: &[Mote], time: f32, eye: Vec3, view: Vec3) -> Batch {
         );
         let p = m.at + sway * 0.35;
         let away = p.distance(eye);
-        if away > 60. || (p - eye).dot(view) < 0. {
+        // Every third mote, and only the near ones: a few read as air, many as noise.
+        if i % 3 != 0 || away > 34. || (p - eye).dot(view) < 0. {
             continue;
         }
         let pulse = 0.55 + 0.45 * (time * 1.7 + seed * 5.).sin();

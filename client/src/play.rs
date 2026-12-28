@@ -479,7 +479,7 @@ impl Play {
     /// The goal, the purse and whatever is being said, over the picture.
     pub fn overlay(&self) {
         let goal = self.tale.goal();
-        let panel = Color::new(0.1, 0.08, 0.12, 0.72);
+        let panel = Color::new(0.08, 0.06, 0.1, 0.88);
         let purse = self.tale.purse;
         let purse = format!(
             "Seed {}    Barley {}    Drachmae {}{}{}{}{}",

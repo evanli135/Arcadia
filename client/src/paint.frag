@@ -72,7 +72,8 @@ void main(){
     float distanceFade=1.0-smoothstep(12.0,39.0,1.0/gl_FragCoord.w);
     float under=paintVolume(surface*vec3(1.6,3.5,1.8));
     float stroke=paintVolume(surface*vec3(4.0,9.0,5.0)+under*1.7);
-    float paint=(under-0.5)*0.10+(smoothstep(0.37,0.62,stroke)-0.5)*0.034;
+    // Brush marks are kept faint so that shapes, not texture, carry the picture.
+    float paint=(under-0.5)*0.06+(smoothstep(0.37,0.62,stroke)-0.5)*0.018;
     float band=sunlightBlocked();
     // Keep visibility independent of paint.
     float value=dot(pigment,vec3(0.27,0.62,0.11));
@@ -93,6 +94,15 @@ void main(){
         c+=lamp;
     }
     c+=distanceFade*paint*(0.45+0.55*c);
+    // Grade for depth. Near things get deeper darks. Far things
+    // lose a third of their color, so they sit back and the
+    // foreground reads against them.
+    float far=smoothstep(8.0,40.0,1.0/gl_FragCoord.w);
+    // A power curve deepens darks and midtones and leaves the lights alone,
+    // so pale places do not bleach.
+    c=pow(clamp(c,0.0,1.0),vec3(mix(1.45,1.0,far)))*mix(1.07,1.0,far);
+    float grey=dot(c,vec3(0.27,0.62,0.11));
+    c=mix(vec3(grey),c,mix(1.08,0.68,far));
 #ifdef AIR
     // Distance fog, and mist that pools on low ground a little way off.
     float away=length(receiver-eye);

@@ -444,7 +444,7 @@ async fn main() {
                 y - 25.,
                 wide + 28.,
                 37.,
-                Color::new(0.1, 0.08, 0.12, 0.72),
+                Color::new(0.08, 0.06, 0.1, 0.88),
             );
             draw_text(&words, x, y, 22., WHITE);
         }
@@ -454,7 +454,7 @@ async fn main() {
                 screen_height() - 55.,
                 800.,
                 37.,
-                Color::new(0.1, 0.08, 0.12, 0.72),
+                Color::new(0.08, 0.06, 0.1, 0.88),
             );
             draw_text(
                 "Click to look   /   WASD walk   /   Shift run   /   Space jump   /   E act   /   F strike   /   Esc release",
