@@ -136,9 +136,12 @@ fn lairs(name: &str, field: &Field) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// Where the line is cast from: the river end of Onkeion's dock.
+/// Where the line is cast from: on Onkeion's dock, just out over the water.
+/// The far end of the dock is where the west road leaves, and E there must
+/// take the road, so the fishing keeps clear of it.
+const FISH_REACH: f32 = 1.2;
 fn dock_spot() -> (f32, f32) {
-    (hill_game::ladon::DOCK_END + 1.2, hill_game::ladon::DOCK_Z)
+    (hill_game::ladon::BANK - 0.6, hill_game::ladon::DOCK_Z)
 }
 
 /// Where each thing can be built in Onkeion.
@@ -286,7 +289,7 @@ impl Play {
                     -1.2,
                     scene,
                 );
-                props.spots.push((Deed::Fish, dock, 1.6));
+                props.spots.push((Deed::Fish, dock, FISH_REACH));
                 // Three sites to build on, each marked with stakes until it is.
                 for (work, at) in sites(&scene.field) {
                     let foot = ground(&scene.field, at);
@@ -931,7 +934,24 @@ mod tests {
             }
         }
         // The dock's end and each building site can be reached.
-        walk(&home, home.spawn(), dock_spot(), 1.6).unwrap();
+        walk(&home, home.spawn(), dock_spot(), FISH_REACH).unwrap();
+        // Nothing E does at home may sit where E should take a road.
+        let mut deeds = vec![
+            ("fishing", dock_spot(), FISH_REACH),
+            ("Demeter", DEMETER, TALK_REACH),
+        ];
+        deeds.extend(sites(&home).map(|s| ("a site", s.1, 2.4)));
+        deeds.extend(PLOT_AT.map(|at| ("a plot", at, PLOT_REACH)));
+        for (what, at, reach) in deeds {
+            for (side, _) in atlas::roads(atlas::HOME) {
+                let exit = atlas::exit(&home, side);
+                let gap = (at.0 - exit.0).hypot(at.1 - exit.1);
+                assert!(
+                    gap > atlas::NEAR + reach,
+                    "{what} is {gap} m from the {side:?} road"
+                );
+            }
+        }
         for (work, at) in sites(&home) {
             walk(&home, home.spawn(), at, 2.4).unwrap_or_else(|e| panic!("{work:?}: {e}"));
         }

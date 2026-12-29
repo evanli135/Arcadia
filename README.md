@@ -53,7 +53,7 @@ The game opens on a title over Onkeion. Enter begins, or continues a saved story
 
 A monster that gets what it came for flattens one plot of ordinary crop on its way out, once your first harvest is in. It never touches the undying wheat.
 
-You can fish from the river end of the dock in Onkeion. E casts. Wait for the line that says the float has dipped, then press E again within a second and a half. Too soon or too late and the hook comes up bare. Each fish is a basket Ploutos will buy.
+You can fish from the dock in Onkeion, just out over the water. The far end of the dock is the west road. E casts. Wait for the line that says the float has dipped, then press E again within a second and a half. Too soon or too late and the hook comes up bare. Each fish is a basket Ploutos will buy.
 
 Three sites in Onkeion are marked with stakes. With the silver, E builds on them, once each:
 
