@@ -24,6 +24,8 @@ pub const SWORD_COST: u32 = 20;
 pub const ARMOR_COST: u32 = 30;
 /// What it costs to mend a broken gate, and what a god gives on first meeting.
 pub const MEND_COST: u32 = 3;
+/// What Pan pays for bringing his strays in.
+pub const HERDING: u32 = 8;
 /// A fish bites this long after the cast, give or take, and stays on the
 /// line this long.
 const BITE: u32 = 3 * hill_engine::PHYSICS_HZ;
@@ -278,6 +280,8 @@ pub enum Cue {
     GateMended,
     GateBroke,
     Battering,
+    Strays,
+    Herded,
     Cast,
     Bite,
     Caught,
@@ -309,7 +313,7 @@ pub enum Cue {
     WonFallow,
 }
 
-pub const CUES: [Cue; 68] = {
+pub const CUES: [Cue; 70] = {
     use Cue::*;
     [
         Welcome,
@@ -351,6 +355,8 @@ pub const CUES: [Cue; 68] = {
         GateMended,
         GateBroke,
         Battering,
+        Strays,
+        Herded,
         Cast,
         Bite,
         Caught,
@@ -455,6 +461,14 @@ pub fn say(cue: Cue) -> Line {
             "It turns and runs. The village scrapes together a few drachmae for you.",
         ),
         Fed => ("", "It has what it came for, and goes."),
+        Strays => (
+            "",
+            "Three of Pan's sheep have strayed across the pasture. Walk up to one and it will follow you. Bring them to Pan.",
+        ),
+        Herded => (
+            "Pan",
+            "All three, and not a tuft missing. Eight drachmae, and my thanks. They will stray again. They always do.",
+        ),
         Cast => ("", "The line is out. Wait for the float to dip."),
         Bite => ("", "The float dips. Pull!"),
         Caught => (
@@ -746,6 +760,11 @@ impl Tale {
     /// True once the story has ended. No more monsters come.
     pub fn at_peace(&self) -> bool {
         self.chapter == Chapter::Peace
+    }
+    /// Pan's strays are back at the fold, and he pays.
+    pub fn herded(&mut self) {
+        self.purse.drachmae += HERDING;
+        self.speak(Cue::Herded);
     }
     pub fn has_built(&self, work: Work) -> bool {
         self.built & (1 << work as u32) != 0

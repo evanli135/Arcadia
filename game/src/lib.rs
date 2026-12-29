@@ -73,6 +73,7 @@ fn harvest_and_sell_once() {
     assert_eq!((farm.coins, farm.turnips), (5, 0));
 }
 pub mod atlas;
+pub mod flock;
 pub mod health;
 pub mod ladon;
 pub mod raid;

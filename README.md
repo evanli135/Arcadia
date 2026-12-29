@@ -55,6 +55,8 @@ A monster that gets what it came for flattens one plot of ordinary crop on its w
 
 You can fish from the dock in Onkeion, just out over the water. The far end of the dock is the west road. E casts. Wait for the line that says the float has dipped, then press E again within a second and a half. Too soon or too late and the hook comes up bare. Each fish is a basket Ploutos will buy.
 
+In the Singing Hills three of Pan's sheep have strayed. Walk within two and a half meters of one and it follows you. Lead all three to Pan and he pays eight drachmae. They stray again each time you come back.
+
 Three sites in Onkeion are marked with stakes. With the silver, E builds on them, once each:
 
 | What | Cost | What it does |

@@ -5,6 +5,7 @@ use crate::glb;
 use crate::onkeion::life::Motion;
 use crate::scene::Scene;
 use hill_game::atlas::{self, Side};
+use hill_game::flock::Flock;
 use hill_game::health::{FULL, Health};
 use hill_game::raid::{Event, Kind, Raid};
 use hill_game::tale::{
@@ -53,6 +54,7 @@ struct Props {
     movers: Vec<usize>,
     /// The wolf, the boar and the crab, each standing at the origin.
     beasts: Vec<(Batch, Batch)>,
+    sheep: Batch,
     /// What the player holds: sickle, bronze sword, forged sword.
     hands: Vec<(Batch, Batch)>,
     /// What can be built in Onkeion: the marked site, then the thing itself.
@@ -67,6 +69,8 @@ pub struct Play {
     pub raid: Raid,
     /// The trial of the place the player is in, while its foes still stand.
     hunt: Option<(Trial, Hunt)>,
+    /// Pan's strays, in the Singing Hills.
+    flock: Flock,
     props: Props,
     /// Ticks since the story ended in this sitting, for the closing words.
     ended: Option<u32>,
@@ -151,6 +155,19 @@ fn sites(field: &Field) -> [(Work, (f32, f32)); 3] {
         (Work::Store, open_near(field, (-6.5, 19.5))),
         (Work::Shrine, open_near(field, (4.5, 15.5))),
     ]
+}
+
+/// Where Pan's three strays stand, and the fold to bring them to: Pan
+/// himself, or the spawn without him.
+fn strays(field: &Field, pan: Option<(f32, f32)>) -> (Vec<(f32, f32)>, (f32, f32)) {
+    let spawn = field.spawn();
+    let at = [(13., -5.), (-13., -9.), (5., -26.)];
+    (
+        at.iter()
+            .map(|o| open_near(field, (spawn.0 + o.0, spawn.1 + o.1)))
+            .collect(),
+        pan.unwrap_or(spawn),
+    )
 }
 
 /// Where the three lumps of ore sit: around the smith, or the spawn without him.
@@ -243,6 +260,26 @@ impl Play {
             let (kind, _, extra) = t.foes()?;
             Some((t, Hunt::new(kind, &lairs(&scene.name, &scene.field), extra)))
         });
+        self.flock = Flock::default();
+        if scene.name == "singing_hills" {
+            let pan = scene
+                .people
+                .iter()
+                .find(|p| p.0 == "god_pan")
+                .map(|p| (p.1.x, p.1.z));
+            let (strays, fold) = strays(&scene.field, pan);
+            self.flock = Flock::new(&strays, fold);
+            let mut unused = Batch::default();
+            stand(
+                &mut props.sheep,
+                &mut unused,
+                model!("farm_animals/sheep"),
+                Vec3::ZERO,
+                0.,
+                scene,
+            );
+            self.tale.tell(Cue::Strays);
+        }
         if trial == Some(Trial::Forge) {
             let smith = scene
                 .people
@@ -521,6 +558,9 @@ impl Play {
         if let Some((_, hunt)) = &mut self.hunt {
             hunt.tick(&scene.field, p);
         }
+        if self.flock.tick(&scene.field, p) {
+            self.tale.herded();
+        }
         let early = matches!(self.tale.chapter, Chapter::Arrival | Chapter::Sowing);
         if !scene.home || early {
             self.raid.touching = false;
@@ -659,6 +699,13 @@ impl Play {
             for f in hunt.foes.iter().filter(|f| !f.gone) {
                 self.draw_one(scene, f.kind, (f.x, f.z), f.facing, f.stung);
             }
+        }
+        for s in &self.flock.sheep {
+            let at = vec3(s.x, scene.field.ground(s.x, s.z), s.z);
+            let gl = unsafe { get_internal_gl().quad_gl };
+            gl.push_model_matrix(Mat4::from_translation(at) * Mat4::from_rotation_y(s.facing));
+            self.props.sheep.draw();
+            gl.pop_model_matrix();
         }
     }
     fn draw_one(&self, scene: &Scene, kind: Kind, (x, z): (f32, f32), facing: f32, stung: u32) {
@@ -984,6 +1031,17 @@ mod tests {
                 .into_iter()
                 .map(|at| (at, hill_game::trial::REACH))
                 .collect();
+            if name == "singing_hills" {
+                let pan = people.iter().find(|p| p.0 == Who::Pan).map(|p| p.1);
+                let (sheep, fold) = strays(&field, pan);
+                assert_eq!(sheep.len(), 3);
+                for at in sheep {
+                    walk(&field, at, fold, hill_game::flock::FOLD - 1.)
+                        .unwrap_or_else(|e| panic!("a stray to the fold: {e}"));
+                    walk(&field, field.spawn(), at, hill_game::flock::CALL - 0.5)
+                        .unwrap_or_else(|e| panic!("to a stray: {e}"));
+                }
+            }
             if name == "black_crag" {
                 marks.extend(lodes(&field, smith).into_iter().map(|at| (at, 1.9)));
             }
