@@ -69,6 +69,8 @@ You have five hearts, shown under the purse. A monster's touch costs one, at mos
 
 `./hill run --release -- --playtest` hands the controls to a bot that plays the whole story on the real maps, as fast as the machine allows, and prints what it did and whether it reached the ending. It exits with an error if it is still going after an hour of game time. Run it after changing the story, the maps or the monsters.
 
+Sound is off unless you ask for it: `./hill run --release --features sound`. That turns on macroquad's audio, which adds seven crates and, on Linux, needs the ALSA development library (`libasound2-dev`). The effects and the music are made in `client/src/sound.rs` from sine waves and noise, so there are no audio files.
+
 Progress is written to `arcadia.save` in the folder the game is run from. Start over with `./hill run -- --new`.
  Arrow keys also look around. Use `./hill run --release` for smoother rendering. Run `./hill run -- --preview` to save the opening view to onkeion.png and exit.
 

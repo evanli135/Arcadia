@@ -30,6 +30,7 @@ Use a fixed-step world with commands in and read-only snapshots out. MVC can org
 | client/src/region/air.rs | Drifting motes and the halos around lamps |
 | client/src/onkeion/residents.rs | Place models from art/models, with shadows and footprints |
 | client/src/bot.rs | The `--playtest` player: walks the real maps, does what the story asks, fights and travels, and reports whether it reached the ending |
+| client/src/sound.rs | Makes every sound effect and the music from sine waves and noise, and plays them when built with `--features sound` |
 | client/src/play.rs | Puts the story on screen: plots, Ploutos, what E does here, the goal, the purse and spoken lines |
 | client/src/onkeion/life.rs | Small movements: chickens peck, the dog wags its tail, villagers turn to look at the walker |
 | client/src/onkeion/mod.rs | Place landscape, river, vegetation and buildings with a repeatable seed |

@@ -10,6 +10,7 @@ mod play;
 mod region;
 mod river;
 mod scene;
+mod sound;
 mod wash;
 use hill_engine::Clock;
 use hill_game::atlas;
@@ -115,6 +116,9 @@ async fn main() {
         }
     }
     let mut ticks = 0u32;
+    let sounds = sound::Sounds::start().await;
+    let mut ear = sound::Ear::default();
+    let mut was_stung = false;
     play.enter(&mut scene);
     let mut wash = wash::Wash::new();
     let mut river = hill_game::ladon::River::default();
@@ -242,10 +246,19 @@ async fn main() {
         if alive && is_key_pressed(KeyCode::Space) {
             p.jump();
         }
+        if let Some(fx) = ear.hear(play.tale.heard()) {
+            sounds.play(fx);
+        }
+        let stung = play.health.stung();
+        if stung && !was_stung {
+            sounds.play(sound::Fx::Hurt);
+        }
+        was_stung = stung;
         if let Some(facing) = cmd.strike {
             play.strike(&p, facing);
         }
         if alive && is_key_pressed(KeyCode::F) {
+            sounds.play(sound::Fx::Swing);
             play.strike(&p, (yaw.sin(), -yaw.cos()));
         }
         let road = (alive && deed.is_none())

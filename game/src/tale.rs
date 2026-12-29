@@ -754,6 +754,10 @@ impl Tale {
             Trial::Fallow => Cue::WonFallow,
         });
     }
+    /// The line being spoken and the ticks it has left.
+    pub fn heard(&self) -> Option<(Cue, u32)> {
+        self.spoken
+    }
     pub fn line(&self) -> Option<Line> {
         self.spoken.map(|(cue, _)| say(cue))
     }
