@@ -98,6 +98,8 @@ pub struct Raid {
     pub taken: Vec<bool>,
     /// True on a tick when the beast is on the player.
     pub touching: bool,
+    /// Set where a shrine stands: the wait between raids is twice as long.
+    pub calm: bool,
     waited: u32,
     raids: u32,
 }
@@ -116,7 +118,7 @@ impl Raid {
         self.taken.resize(villagers.len(), false);
         let Some(beast) = &mut self.beast else {
             self.waited += 1;
-            if self.waited < LULL || villagers.is_empty() {
+            if self.waited < LULL * if self.calm { 2 } else { 1 } || villagers.is_empty() {
                 return None;
             }
             self.waited = 0;

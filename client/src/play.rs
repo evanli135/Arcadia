@@ -7,7 +7,9 @@ use crate::scene::Scene;
 use hill_game::atlas::{self, Side};
 use hill_game::health::{FULL, Health};
 use hill_game::raid::{Event, Kind, Raid};
-use hill_game::tale::{Chapter, Cue, Deed, GOLDEN_GROWTH, Gate, PLOTS, Plot, Tale, Who};
+use hill_game::tale::{
+    Chapter, Cue, Deed, GOLDEN_GROWTH, Gate, PLOTS, Plot, Tale, WORKS, Who, Work,
+};
 use hill_game::trial::{Hunt, Trial};
 use hill_game::walk::{Field, Walker};
 use macroquad::prelude::*;
@@ -53,6 +55,8 @@ struct Props {
     beasts: Vec<(Batch, Batch)>,
     /// What the player holds: sickle, bronze sword, forged sword.
     hands: Vec<(Batch, Batch)>,
+    /// What can be built in Onkeion: the marked site, then the thing itself.
+    works: Vec<(Batch, Batch, Batch)>,
     /// The lumps of ore at the Black Crag, one batch each.
     ore: Vec<Batch>,
 }
@@ -130,6 +134,20 @@ fn lairs(name: &str, field: &Field) -> Vec<(f32, f32)> {
         .iter()
         .map(|o| dry_near(field, (spawn.0 + o.0, spawn.1 + o.1), floor))
         .collect()
+}
+
+/// Where the line is cast from: the river end of Onkeion's dock.
+fn dock_spot() -> (f32, f32) {
+    (hill_game::ladon::DOCK_END + 1.2, hill_game::ladon::DOCK_Z)
+}
+
+/// Where each thing can be built in Onkeion.
+fn sites(field: &Field) -> [(Work, (f32, f32)); 3] {
+    [
+        (Work::Scarecrow, open_near(field, (-6.2, 14.2))),
+        (Work::Store, open_near(field, (-6.5, 19.5))),
+        (Work::Shrine, open_near(field, (4.5, 15.5))),
+    ]
 }
 
 /// Where the three lumps of ore sit: around the smith, or the spawn without him.
@@ -253,6 +271,81 @@ impl Play {
                 props
                     .spots
                     .push((Deed::Greet(Who::Demeter), DEMETER, TALK_REACH));
+                // A rod stands at the end of the dock, where the fishing is.
+                let dock = dock_spot();
+                let end = vec3(
+                    dock.0 - 0.9,
+                    scene.field.ground(dock.0, dock.1),
+                    dock.1 + 0.5,
+                );
+                stand(
+                    &mut props.lit,
+                    &mut props.glow,
+                    model!("tools/fishing_rod"),
+                    end,
+                    -1.2,
+                    scene,
+                );
+                props.spots.push((Deed::Fish, dock, 1.6));
+                // Three sites to build on, each marked with stakes until it is.
+                for (work, at) in sites(&scene.field) {
+                    let foot = ground(&scene.field, at);
+                    let mut stakes = Batch::default();
+                    for (dx, dz) in [(-0.7, -0.7), (0.7, -0.7), (-0.7, 0.7), (0.7, 0.7)] {
+                        stakes.block(foot + vec3(dx, 0.3, dz), vec3(0.09, 0.6, 0.09), 0xc9a26a);
+                        stakes.block(foot + vec3(dx, 0.58, dz), vec3(0.16, 0.08, 0.16), 0xe0582e);
+                    }
+                    let (mut lit, mut glow) = (Batch::default(), Batch::default());
+                    match work {
+                        Work::Scarecrow => stand(
+                            &mut lit,
+                            &mut glow,
+                            model!("buildings_and_props/scarecrow"),
+                            foot,
+                            0.4,
+                            scene,
+                        ),
+                        Work::Store => {
+                            for (k, (dx, dz)) in
+                                [(-0.6, 0.), (0.6, 0.1), (0., -0.7)].into_iter().enumerate()
+                            {
+                                let file = model!("buildings_and_props/hay_bale");
+                                stand(
+                                    &mut lit,
+                                    &mut glow,
+                                    file,
+                                    foot + vec3(dx, 0., dz),
+                                    k as f32,
+                                    scene,
+                                );
+                            }
+                            for (dx, dz) in [(-0.9, 0.8), (0.9, 0.9), (0.2, 0.9)] {
+                                let file = model!("buildings_and_props/amphora");
+                                stand(
+                                    &mut lit,
+                                    &mut glow,
+                                    file,
+                                    foot + vec3(dx, 0., dz),
+                                    dx,
+                                    scene,
+                                );
+                            }
+                        }
+                        // The art kit's shrine is the size of a house. This is a
+                        // wayside one: a stepped altar with her torch on it.
+                        Work::Shrine => {
+                            lit.block(foot + vec3(0., 0.15, 0.), vec3(1.5, 0.3, 1.5), 0xc9b8a8);
+                            lit.block(foot + vec3(0., 0.42, 0.), vec3(1.1, 0.24, 1.1), 0xd8cab8);
+                            lit.block(foot + vec3(0., 1.0, 0.), vec3(0.5, 0.95, 0.5), 0xe8dcc8);
+                            lit.block(foot + vec3(0., 1.52, 0.), vec3(0.72, 0.12, 0.72), 0x3a6ad8);
+                            lit.block(foot + vec3(0., 1.72, 0.), vec3(0.2, 0.3, 0.2), 0xc9a26a);
+                            glow.block(foot + vec3(0., 1.98, 0.), vec3(0.26, 0.26, 0.26), 0xffc83d);
+                            glow.block(foot + vec3(0., 2.2, 0.), vec3(0.14, 0.22, 0.14), 0xfff2a0);
+                        }
+                    }
+                    props.works.push((stakes, lit, glow));
+                    props.spots.push((Deed::Build(work), at, 2.4));
+                }
                 // The gate is worked from a post a few steps inside it.
                 let (gx, gz) = atlas::exit(&scene.field, Side::East);
                 props.doors = crate::onkeion::gate::doors(gz).into();
@@ -438,6 +531,7 @@ impl Play {
                 self.ended = Some(0);
             }
         } else {
+            self.raid.calm = self.tale.has_built(Work::Shrine);
             let shut = self.tale.gate == Gate::Shut;
             match self.raid.tick(&scene.field, &self.props.villagers, p, shut) {
                 Some(Event::Came(kind)) => self.tale.tell(match kind {
@@ -603,6 +697,11 @@ impl Play {
     pub fn draw(&self, glow: bool) {
         if glow {
             self.props.glow.draw();
+            for (i, (_, _, glow)) in self.props.works.iter().enumerate() {
+                if self.tale.has_built(WORKS[i]) {
+                    glow.draw();
+                }
+            }
             return;
         }
         self.props.soil.draw();
@@ -623,6 +722,13 @@ impl Play {
         for (i, lump) in self.props.ore.iter().enumerate() {
             if self.tale.ore_left(i) {
                 lump.draw();
+            }
+        }
+        for (i, (stakes, lit, _)) in self.props.works.iter().enumerate() {
+            if self.tale.has_built(WORKS[i]) {
+                lit.draw()
+            } else {
+                stakes.draw()
             }
         }
         if let Some(doors) = self.props.doors.get(self.tale.gate as usize) {
@@ -823,6 +929,11 @@ mod tests {
             for plot in PLOT_AT {
                 walk(&home, from, plot, PLOT_REACH).unwrap();
             }
+        }
+        // The dock's end and each building site can be reached.
+        walk(&home, home.spawn(), dock_spot(), 1.6).unwrap();
+        for (work, at) in sites(&home) {
+            walk(&home, home.spawn(), at, 2.4).unwrap_or_else(|e| panic!("{work:?}: {e}"));
         }
         // A fallen player wakes within speaking distance of Demeter.
         let wake = Play::wake_at(&home);

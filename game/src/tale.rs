@@ -24,6 +24,32 @@ pub const SWORD_COST: u32 = 20;
 pub const ARMOR_COST: u32 = 30;
 /// What it costs to mend a broken gate, and what a god gives on first meeting.
 pub const MEND_COST: u32 = 3;
+/// A fish bites this long after the cast, give or take, and stays on the
+/// line this long.
+const BITE: u32 = 3 * hill_engine::PHYSICS_HZ;
+const HOOKED: u32 = 3 * hill_engine::PHYSICS_HZ / 2;
+
+/// What the farmer can put up in Onkeion, once, for silver.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Work {
+    /// A fed monster no longer flattens a plot on its way out.
+    Scarecrow,
+    /// Ploutos pays one drachma more a basket for stored grain.
+    Store,
+    /// Monsters come half as often.
+    Shrine,
+}
+
+pub const WORKS: [Work; 3] = [Work::Scarecrow, Work::Store, Work::Shrine];
+
+impl Work {
+    pub fn cost(self) -> u32 {
+        [15, 40, 30][self as usize]
+    }
+    fn name(self) -> &'static str {
+        ["a scarecrow", "a grain store", "a shrine to Demeter"][self as usize]
+    }
+}
 pub const FAVOR: u32 = 5;
 /// Lumps of ore at the Black Crag, all of which the forged sword needs, and
 /// what a god pays for a trial done.
@@ -199,6 +225,9 @@ pub enum Deed {
     Gate,
     /// Break a lump of ore out of the Black Crag.
     Mine(usize),
+    /// Cast a line off the dock, or pull it in.
+    Fish,
+    Build(Work),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -249,6 +278,15 @@ pub enum Cue {
     GateMended,
     GateBroke,
     Battering,
+    Cast,
+    Bite,
+    Caught,
+    TooSoon,
+    GotAway,
+    Scared,
+    BuiltScarecrow,
+    BuiltStore,
+    BuiltShrine,
     Persephone,
     Poseidon,
     Artemis,
@@ -271,7 +309,7 @@ pub enum Cue {
     WonFallow,
 }
 
-pub const CUES: [Cue; 59] = {
+pub const CUES: [Cue; 68] = {
     use Cue::*;
     [
         Welcome,
@@ -313,6 +351,15 @@ pub const CUES: [Cue; 59] = {
         GateMended,
         GateBroke,
         Battering,
+        Cast,
+        Bite,
+        Caught,
+        TooSoon,
+        GotAway,
+        Scared,
+        BuiltScarecrow,
+        BuiltStore,
+        BuiltShrine,
         Persephone,
         Poseidon,
         Artemis,
@@ -408,6 +455,30 @@ pub fn say(cue: Cue) -> Line {
             "It turns and runs. The village scrapes together a few drachmae for you.",
         ),
         Fed => ("", "It has what it came for, and goes."),
+        Cast => ("", "The line is out. Wait for the float to dip."),
+        Bite => ("", "The float dips. Pull!"),
+        Caught => (
+            "",
+            "A Ladon carp, fat as a loaf. Ploutos will buy it by the basket.",
+        ),
+        TooSoon => ("", "Too soon. The hook comes up bare."),
+        GotAway => ("", "Too slow. It has the bait and is gone."),
+        Scared => (
+            "",
+            "It has what it came for. It shies at the scarecrow and leaves your field alone.",
+        ),
+        BuiltScarecrow => (
+            "",
+            "The scarecrow is up. Nothing with sense will cross the plots now.",
+        ),
+        BuiltStore => (
+            "",
+            "The grain store is built. Dry grain keeps, and Ploutos pays more for it.",
+        ),
+        BuiltShrine => (
+            "Demeter",
+            "A shrine, with my torch on it. They will think twice now. Expect them half as often.",
+        ),
         Trampled => (
             "",
             "It has what it came for, and goes out through your field. A plot is trampled flat.",
@@ -570,6 +641,12 @@ pub struct Tale {
     pub armor: bool,
     /// Ticks played this sitting. Not kept.
     clock: u32,
+    /// Ticks since the line was cast, or 0 with no line out. Not kept.
+    cast: u32,
+    /// Fish caught this sitting, which varies how long the next one takes.
+    fish: u32,
+    /// What has been built, one bit each.
+    built: u32,
     /// The line being spoken and the ticks it has left.
     spoken: Option<(Cue, u32)>,
     seen_vale: bool,
@@ -670,6 +747,21 @@ impl Tale {
     pub fn at_peace(&self) -> bool {
         self.chapter == Chapter::Peace
     }
+    pub fn has_built(&self, work: Work) -> bool {
+        self.built & (1 << work as u32) != 0
+    }
+    /// What Ploutos pays for a basket.
+    pub fn price(&self) -> u32 {
+        PRICE + u32::from(self.has_built(Work::Store))
+    }
+    /// Ticks after the cast at which the fish bites.
+    fn bite(&self) -> u32 {
+        BITE + (self.fish * 37 % 5) * hill_engine::PHYSICS_HZ / 2
+    }
+    /// True while a line is in the water.
+    pub fn fishing(&self) -> bool {
+        self.cast > 0
+    }
     /// A monster got what it came for. Once the first harvest is in, it also
     /// flattens one plot of ordinary crop on its way out.
     pub fn raided(&mut self) {
@@ -679,6 +771,9 @@ impl Tale {
             .iter()
             .position(|p| matches!(p, Plot::Growing(_) | Plot::Ripe));
         match hit.filter(|_| settled) {
+            Some(_) if self.has_built(Work::Scarecrow) => {
+                self.speak(Cue::Scared);
+            }
             Some(i) => {
                 self.plots[i] = Plot::Bare;
                 self.speak(Cue::Trampled);
@@ -757,7 +852,7 @@ impl Tale {
             .collect();
         let p = self.purse;
         format!(
-            "arcadia 3\nchapter {}\npurse {} {} {}\nflags {} {} {} {} {}\ngate {}\nmet {}\ndriven {}\ntrials {} {} {} {} {}\nplots {}\narmor {}\ncrops {} {}\n",
+            "arcadia 3\nchapter {}\npurse {} {} {}\nflags {} {} {} {} {}\ngate {}\nmet {}\ndriven {}\ntrials {} {} {} {} {}\nplots {}\narmor {}\ncrops {} {}\nbuilt {}\n",
             CHAPTERS
                 .iter()
                 .position(|c| *c == self.chapter)
@@ -781,7 +876,8 @@ impl Tale {
             plots.join(" "),
             self.armor as u8,
             self.sown.map(|c| (c as usize).to_string()).join(" "),
-            self.seed as usize
+            self.seed as usize,
+            self.built
         )
     }
 
@@ -850,6 +946,15 @@ impl Tale {
             sown.copy_from_slice(&kinds[..PLOTS]);
             seed = kinds[PLOTS];
         }
+        // Saves from before building end at the crops.
+        let built = match lines.next() {
+            None => 0,
+            Some(line) => line
+                .strip_prefix("built ")?
+                .parse::<u32>()
+                .ok()
+                .filter(|b| *b < 8)?,
+        };
         // A plot cannot be older than its crop takes to ripen.
         if plots
             .iter()
@@ -881,6 +986,9 @@ impl Tale {
             forged: trials[4] == 1,
             armor,
             clock: 0,
+            cast: 0,
+            fish: 0,
+            built,
             spoken: None,
             seen_vale: flags[3] == 1,
             seen_town: flags[4] == 1,
@@ -919,6 +1027,15 @@ impl Tale {
                     }
                 }
                 _ => {}
+            }
+        }
+        if self.cast > 0 {
+            self.cast += 1;
+            if self.cast == self.bite() {
+                self.speak(Cue::Bite);
+            } else if self.cast > self.bite() + HOOKED {
+                self.cast = 0;
+                self.speak(Cue::GotAway);
             }
         }
         if let Some((_, left)) = &mut self.spoken {
@@ -988,6 +1105,16 @@ impl Tale {
             }
             Deed::Reap(i) if self.plots[i] == Plot::GoldenRipe => fixed("Reap the undying wheat"),
             Deed::Reap(_) => None,
+            Deed::Fish if self.cast == 0 => fixed("Cast your line"),
+            Deed::Fish if self.cast >= self.bite() => fixed("Pull!"),
+            Deed::Fish => fixed("Pull the line in"),
+            Deed::Build(work) if self.has_built(work) => None,
+            Deed::Build(work) if self.purse.drachmae < work.cost() => None,
+            Deed::Build(work) => Some(format!(
+                "Build {} for {} drachmae",
+                work.name(),
+                work.cost()
+            )),
             Deed::Gate => match self.gate {
                 Gate::Open => fixed("Shut the gate"),
                 Gate::Shut => fixed("Open the gate"),
@@ -1048,7 +1175,7 @@ impl Tale {
             Deed::Greet(Who::Ploutos) => {
                 if self.purse.sheaves > 0 {
                     let first = self.chapter == Chapter::Carrying;
-                    self.purse.drachmae += self.purse.sheaves * PRICE;
+                    self.purse.drachmae += self.purse.sheaves * self.price();
                     self.purse.sheaves = 0;
                     if first {
                         self.chapter = Chapter::Returning;
@@ -1165,6 +1292,30 @@ impl Tale {
                 self.mined |= 1 << i;
                 self.ore += 1;
                 Cue::Ore
+            }
+            Deed::Fish if self.cast == 0 => {
+                self.cast = 1;
+                Cue::Cast
+            }
+            Deed::Fish => {
+                let hooked = self.cast >= self.bite();
+                self.cast = 0;
+                if hooked {
+                    self.fish += 1;
+                    self.purse.sheaves += 1;
+                    Cue::Caught
+                } else {
+                    Cue::TooSoon
+                }
+            }
+            Deed::Build(work) => {
+                self.purse.drachmae -= work.cost();
+                self.built |= 1 << work as u32;
+                match work {
+                    Work::Scarecrow => Cue::BuiltScarecrow,
+                    Work::Store => Cue::BuiltStore,
+                    Work::Shrine => Cue::BuiltShrine,
+                }
             }
             Deed::Gate => match self.gate {
                 Gate::Open => {
@@ -1300,7 +1451,7 @@ mod tests {
             "arcadia 9\n",
             &saved.replace("plots", "plot"),
             &saved.replace("chapter 1", "chapter 99"),
-            &saved[..saved.len() - 45],
+            &saved[..saved.len() - 55],
         ] {
             assert!(Tale::load(bad).is_none(), "{bad:?}");
         }
@@ -1656,6 +1807,71 @@ mod tests {
             (dry.plots[0], wet.plots[0]),
             (Plot::Growing(GROWTH * 4 / 5), Plot::Ripe)
         );
+    }
+
+    #[test]
+    fn a_fish_is_caught_by_pulling_while_it_is_on_and_not_before_or_after() {
+        let mut t = Tale::default();
+        assert_eq!(t.offer(Deed::Fish).as_deref(), Some("Cast your line"));
+        // Too soon.
+        t.act(Deed::Fish);
+        assert!(t.fishing());
+        t.tick();
+        assert_eq!(t.act(Deed::Fish), Some(Cue::TooSoon));
+        assert!(!t.fishing() && t.purse.sheaves == 0);
+        // In time.
+        t.act(Deed::Fish);
+        let mut bit = 0;
+        while t.offer(Deed::Fish).as_deref() != Some("Pull!") {
+            t.tick();
+            bit += 1;
+        }
+        assert!((BITE - 1..BITE * 2).contains(&bit), "{bit}");
+        assert_eq!(t.line().map(|l| l.words), Some(say(Cue::Bite).words));
+        assert_eq!(t.act(Deed::Fish), Some(Cue::Caught));
+        assert_eq!(t.purse.sheaves, 1);
+        // Too late.
+        t.act(Deed::Fish);
+        for _ in 0..BITE * 2 + HOOKED + 2 {
+            t.tick();
+        }
+        assert!(!t.fishing() && t.purse.sheaves == 1);
+        assert_eq!(t.line().map(|l| l.words), Some(say(Cue::GotAway).words));
+    }
+
+    #[test]
+    fn what_is_built_costs_silver_once_and_does_what_it_says() {
+        let mut t = Tale {
+            chapter: Chapter::Settled,
+            ..Tale::default()
+        };
+        assert_eq!(t.offer(Deed::Build(Work::Scarecrow)), None);
+        t.purse.drachmae = 100;
+        for work in WORKS {
+            assert!(
+                t.offer(Deed::Build(work))
+                    .unwrap()
+                    .contains(&work.cost().to_string())
+            );
+            assert!(t.act(Deed::Build(work)).is_some());
+            assert_eq!(t.offer(Deed::Build(work)), None);
+        }
+        assert_eq!(t.purse.drachmae, 100 - 15 - 40 - 30);
+        // The scarecrow saves the plot.
+        t.plots[0] = Plot::Ripe;
+        t.raided();
+        assert_eq!(t.plots[0], Plot::Ripe);
+        // The store raises the price.
+        let silver = t.purse.drachmae;
+        t.purse.sheaves = 2;
+        t.act(Deed::Greet(Who::Ploutos));
+        assert_eq!(t.purse.drachmae, silver + 2 * (PRICE + 1));
+        // It is all kept, and a save from before building has nothing built.
+        let saved = t.save();
+        let back = Tale::load(&saved).unwrap();
+        assert!(WORKS.iter().all(|w| back.has_built(*w)));
+        let older = &saved[..saved.find("built").unwrap()];
+        assert!(!Tale::load(older).unwrap().has_built(Work::Store));
     }
 
     #[test]

@@ -53,6 +53,16 @@ The game opens on a title over Onkeion. Enter begins, or continues a saved story
 
 A monster that gets what it came for flattens one plot of ordinary crop on its way out, once your first harvest is in. It never touches the undying wheat.
 
+You can fish from the river end of the dock in Onkeion. E casts. Wait for the line that says the float has dipped, then press E again within a second and a half. Too soon or too late and the hook comes up bare. Each fish is a basket Ploutos will buy.
+
+Three sites in Onkeion are marked with stakes. With the silver, E builds on them, once each:
+
+| What | Cost | What it does |
+|---|---|---|
+| A scarecrow, by the plots | 15 | A monster that feeds no longer flattens a plot |
+| A grain store, south of the plots | 40 | Ploutos pays four drachmae a basket instead of three |
+| A shrine to Demeter, by the south road | 30 | Monsters come half as often |
+
 You have five hearts, shown under the purse. A monster's touch costs one, at most once a second, and the screen's edge flashes red. Left alone for six seconds you mend half a heart every two. At no hearts you fall: you wake in front of Demeter with full health and lose any barley you were carrying. Ploutos sells a bronze breastplate for 30 drachmae, once you have a sword, that halves each hurt. Drowning in the Ladon is separate and works as before.
 
 `./hill run --release -- --playtest` hands the controls to a bot that plays the whole story on the real maps, as fast as the machine allows, and prints what it did and whether it reached the ending. It exits with an error if it is still going after an hour of game time. Run it after changing the story, the maps or the monsters.
