@@ -266,16 +266,31 @@ impl Raid {
     /// The player swings. Lands if the beast is within reach and in front of
     /// them; `facing` is the direction they look along the ground.
     /// A sword makes one swing count for two `blows`.
-    pub fn strike(&mut self, player: &Walker, facing: (f32, f32), blows: u32) -> Option<Event> {
+    /// `far` is how far an arrow carries, or `REACH` with no bow. Past arm's
+    /// reach the aim must be truer and the hit counts for one blow.
+    pub fn strike(
+        &mut self,
+        player: &Walker,
+        facing: (f32, f32),
+        blows: u32,
+        far: f32,
+    ) -> Option<Event> {
         let beast = self.beast.as_mut().filter(|b| b.mood != Mood::Leaving)?;
         let (dx, dz) = (beast.x - player.x, beast.z - player.z);
         let gap = dx.hypot(dz);
-        if gap > REACH || (gap > 0.5 && (dx * facing.0 + dz * facing.1) / gap < 0.3) {
+        let aim = if gap > 0.5 {
+            (dx * facing.0 + dz * facing.1) / gap
+        } else {
+            1.
+        };
+        let shot = gap > REACH;
+        if gap > far.max(REACH) || aim < if shot { 0.9 } else { 0.3 } {
             return None;
         }
+        let (blows, push) = if shot { (1, 3.) } else { (blows, 9.) };
         let gap = gap.max(0.01);
-        beast.vx = dx / gap * 9.;
-        beast.vz = dz / gap * 9.;
+        beast.vx = dx / gap * push;
+        beast.vz = dz / gap * push;
         beast.stung = 0;
         beast.think = 0;
         // A blow interrupts its meal, but not its work on the gate.
@@ -348,7 +363,7 @@ mod tests {
             (b.x - 14.).hypot(b.z - 9.) < REACH - 0.3
         });
         assert_eq!(
-            raid.strike(&player, (-1., 0.), 1),
+            raid.strike(&player, (-1., 0.), 1, REACH),
             None,
             "a blow facing away misses"
         );
@@ -359,7 +374,7 @@ mod tests {
             ((b.x - 14.) / far, (b.z - 9.) / far, far)
         };
         let (ax, az, before) = aim(&raid);
-        assert_eq!(raid.strike(&player, (ax, az), 1), None);
+        assert_eq!(raid.strike(&player, (ax, az), 1, REACH), None);
         for _ in 0..10 {
             raid.tick(&field, &VILLAGERS, &mut player, false);
         }
@@ -379,7 +394,7 @@ mod tests {
             player.z = b.z - az * 1.5;
             let (px, pz) = (b.x - player.x, b.z - player.z);
             let n = px.hypot(pz);
-            driven = driven.or(raid.strike(&player, (px / n, pz / n), 1));
+            driven = driven.or(raid.strike(&player, (px / n, pz / n), 1, REACH));
         }
         assert_eq!(driven, Some(Event::Driven(Kind::Wolf)));
         assert_eq!(raid.taken, [false, false]);

@@ -24,6 +24,15 @@ The second act begins once you have driven a monster off. Demeter first asks you
 | Singing Hills | Pan | Beat the Erymanthian boar |
 | Red Fallow | Ares | Beat three Stymphalian birds |
 
+Four of the gods give something for their trial, and each gift does something:
+
+| God | Gift | What it does |
+|---|---|---|
+| Poseidon | A bucket that never empties | Crops ripen in four fifths of the time |
+| Artemis | A bow | F hits from up to nine meters, for one blow, if your aim is true |
+| Pan | A scythe | Reaping one plot reaps every ripe plot |
+| Ares | A helmet | A sixth heart |
+
 These foes keep their ground until you come within about eleven meters, then chase you, and are tougher than the ones that raid the village. Each trial pays ten drachmae. With all five done, Demeter sends you down the south road to the Sunless Garden, where her veiled daughter gives you one undying seed. Sow it, guard the village for the fifty seconds it takes to ripen, reap it and bring it to Demeter. That ends the story and the raids. The other gods, one in each region, give a few drachmae the first time you speak with them.
 
 Ploutos stocks better seed as the gods come round to you. Each kind takes longer and costs more, and fills more baskets, which he buys at three drachmae each:

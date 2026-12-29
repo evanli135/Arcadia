@@ -475,7 +475,7 @@ pub fn say(cue: Cue) -> Line {
         ),
         PoseidonThanks => (
             "Poseidon",
-            "The river is quiet and the little armies are at each other again. You have my word with your goddess.",
+            "Take this bucket. It was filled at the Ladon and will not empty. Your crops will not thirst.",
         ),
         Artemis => (
             "Artemis",
@@ -483,7 +483,7 @@ pub fn say(cue: Cue) -> Line {
         ),
         ArtemisThanks => (
             "Artemis",
-            "The count is right again. Take what the fields give you and leave the hind alone, and we are friends.",
+            "Take this bow. It reaches where a blade cannot. Aim true, it forgives nothing.",
         ),
         Pan => (
             "Pan",
@@ -491,7 +491,7 @@ pub fn say(cue: Cue) -> Line {
         ),
         PanThanks => (
             "Pan",
-            "Listen. Sheep, and nothing else. I will pipe for your barley.",
+            "Take this scythe. One stroke, and every ripe plot is in.",
         ),
         Hephaestus => (
             "Hephaestus",
@@ -516,7 +516,7 @@ pub fn say(cue: Cue) -> Line {
         ),
         AresThanks => (
             "Ares",
-            "Three birds, one farmer. I will say so, loudly, where your goddess can hear.",
+            "Take this helmet. It has stopped worse than a boar.",
         ),
         Trials => (
             "Demeter",
@@ -528,19 +528,19 @@ pub fn say(cue: Cue) -> Line {
         ),
         WonRiver => (
             "",
-            "The crab slides back into the Ladon. Poseidon will have seen.",
+            "The crab slides back into the Ladon. Speak with Poseidon.",
         ),
         WonWoods => (
             "",
-            "Lycaon limps off into the dark between the trees. Artemis will know by morning.",
+            "Lycaon limps off into the dark between the trees. Speak with Artemis.",
         ),
         WonHills => (
             "",
-            "The boar crashes away downhill. The flocks close up behind it. Pan will be pleased.",
+            "The boar crashes away downhill and the flocks close up behind it. Speak with Pan.",
         ),
         WonFallow => (
             "",
-            "The last bird falls in a clatter of bronze. Ares is already watching.",
+            "The last bird falls in a clatter of bronze. Speak with Ares.",
         ),
     };
     Line { speaker, words }
@@ -568,6 +568,8 @@ pub struct Tale {
     /// Hephaestus's sword, which makes each blow count for three.
     pub forged: bool,
     pub armor: bool,
+    /// Ticks played this sitting. Not kept.
+    clock: u32,
     /// The line being spoken and the ticks it has left.
     spoken: Option<(Cue, u32)>,
     seen_vale: bool,
@@ -625,6 +627,22 @@ impl Tale {
     }
     pub fn trials_done(&self) -> usize {
         TRIALS.iter().filter(|t| self.has(**t)).count()
+    }
+    /// What the gods give for their trials. Artemis: a bow, which strikes
+    /// from a distance. Ares: a helmet, worth a heart. Poseidon: a bucket
+    /// that never empties, so crops grow a quarter faster. Pan: a scythe,
+    /// which reaps every ripe plot at a stroke.
+    pub fn bow(&self) -> bool {
+        self.has(Trial::Woods)
+    }
+    pub fn helmet(&self) -> bool {
+        self.has(Trial::Fallow)
+    }
+    pub fn bucket(&self) -> bool {
+        self.has(Trial::River)
+    }
+    pub fn scythe(&self) -> bool {
+        self.has(Trial::Hills)
     }
     /// True while the lump of ore numbered `i` is still in the rock.
     pub fn ore_left(&self, i: usize) -> bool {
@@ -862,6 +880,7 @@ impl Tale {
             mined: trials[3],
             forged: trials[4] == 1,
             armor,
+            clock: 0,
             spoken: None,
             seen_vale: flags[3] == 1,
             seen_town: flags[4] == 1,
@@ -880,10 +899,13 @@ impl Tale {
     /// One physics tick: crops grow and the spoken line fades.
     pub fn tick(&mut self) {
         let (mut ripened, mut gold) = (false, false);
+        self.clock = self.clock.wrapping_add(1);
+        // Watered from Poseidon's bucket, a crop gains a tick in every four.
+        let grown = 1 + u32::from(self.bucket() && self.clock.is_multiple_of(4));
         for (plot, crop) in self.plots.iter_mut().zip(self.sown) {
             match plot {
                 Plot::Growing(age) => {
-                    *age += 1;
+                    *age += grown;
                     if *age >= crop.growth() {
                         *plot = Plot::Ripe;
                         ripened = true;
@@ -1126,8 +1148,13 @@ impl Tale {
                 Cue::GoldReaped
             }
             Deed::Reap(i) => {
-                self.plots[i] = Plot::Bare;
-                self.purse.sheaves += self.sown[i].harvest();
+                // Pan's scythe takes every ripe plot at a stroke.
+                for j in 0..PLOTS {
+                    if j == i || (self.scythe() && self.plots[j] == Plot::Ripe) {
+                        self.plots[j] = Plot::Bare;
+                        self.purse.sheaves += self.sown[j].harvest();
+                    }
+                }
                 if self.chapter != Chapter::Reaping || self.plots.iter().any(|p| *p != Plot::Bare) {
                     return None;
                 }
@@ -1582,6 +1609,53 @@ mod tests {
         assert_eq!(t.act(Deed::Greet(Who::Ploutos)), Some(Cue::FirstSale));
         // Silver for seed is not destitute, and neither is a crop in the ground.
         assert!(!t.destitute());
+    }
+
+    #[test]
+    fn the_gods_gifts_do_what_they_say() {
+        let mut t = Tale::default();
+        assert!(!(t.bow() || t.helmet() || t.bucket() || t.scythe()));
+        // Without the scythe one plot is reaped. With it, every ripe one,
+        // and never the undying wheat or a crop still growing.
+        t.plots = [
+            Plot::Ripe,
+            Plot::Ripe,
+            Plot::Growing(3),
+            Plot::GoldenRipe,
+            Plot::Ripe,
+            Plot::Bare,
+        ];
+        t.act(Deed::Reap(0));
+        assert_eq!((t.purse.sheaves, t.plots[1]), (YIELD, Plot::Ripe));
+        t.won(Trial::Hills);
+        t.act(Deed::Reap(1));
+        assert_eq!(t.purse.sheaves, 3 * YIELD);
+        assert_eq!(
+            t.plots,
+            [
+                Plot::Bare,
+                Plot::Bare,
+                Plot::Growing(3),
+                Plot::GoldenRipe,
+                Plot::Bare,
+                Plot::Bare
+            ]
+        );
+        // The bucket ripens barley in four fifths of the time.
+        let mut dry = Tale::default();
+        let mut wet = Tale::default();
+        wet.won(Trial::River);
+        for t in [&mut dry, &mut wet] {
+            t.plots[0] = Plot::Growing(0);
+        }
+        for _ in 0..GROWTH * 4 / 5 {
+            dry.tick();
+            wet.tick();
+        }
+        assert_eq!(
+            (dry.plots[0], wet.plots[0]),
+            (Plot::Growing(GROWTH * 4 / 5), Plot::Ripe)
+        );
     }
 
     #[test]

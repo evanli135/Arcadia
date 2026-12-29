@@ -402,6 +402,8 @@ impl Play {
         self.step(scene, p);
         let touched =
             (scene.home && self.raid.touching) || self.hunt.as_ref().is_some_and(|h| h.1.touching);
+        self.health
+            .fit(FULL + if self.tale.helmet() { 2 } else { 0 });
         let fell = self.health.tick(touched, self.tale.armor);
         if fell {
             self.tale.fell();
@@ -467,12 +469,18 @@ impl Play {
             return;
         }
         self.swing = 0;
+        // Artemis's bow carries nine meters.
+        let far = if self.tale.bow() {
+            9.
+        } else {
+            hill_game::raid::REACH
+        };
         if let Some((trial, hunt)) = &mut self.hunt
-            && hunt.strike(p, facing, self.tale.blows())
+            && hunt.strike(p, facing, self.tale.blows(), far)
         {
             self.tale.won(*trial);
         }
-        if let Some(Event::Driven(kind)) = self.raid.strike(p, facing, self.tale.blows()) {
+        if let Some(Event::Driven(kind)) = self.raid.strike(p, facing, self.tale.blows(), far) {
             self.tale.drove(kind.nature().2);
         }
     }
@@ -639,10 +647,11 @@ impl Play {
                 _ if self.tale.pickaxe => "    Pick",
                 _ => "",
             },
-            if self.tale.armor {
-                "    Breastplate"
-            } else {
-                ""
+            match (self.tale.armor, self.tale.helmet()) {
+                (true, true) => "    Breastplate, helmet",
+                (true, false) => "    Breastplate",
+                (false, true) => "    Helmet",
+                _ => "",
             },
             if purse.golden_seed {
                 "    Undying seed"
@@ -680,9 +689,9 @@ impl Play {
         draw_text(&goal, 32., 42., 20., WHITE);
         draw_text(&purse, 32., 68., 18., Color::from_hex(0xffe9a8));
         // Five hearts, in halves, under the purse. A hurt flashes the screen's edge.
-        let hearts = FULL as f32 / 2.;
+        let hearts = self.health.full as f32 / 2.;
         draw_rectangle(18., 84., hearts * 26. + 24., 30., panel);
-        for i in 0..FULL / 2 {
+        for i in 0..self.health.full / 2 {
             let x = 32. + i as f32 * 26.;
             let filled = (self.health.left as f32 / 2. - i as f32).clamp(0., 1.);
             draw_rectangle(x, 92., 20., 14., Color::from_hex(0x4a2a3a));

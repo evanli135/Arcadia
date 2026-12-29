@@ -18,6 +18,8 @@ const MEND: u32 = 2 * HZ;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Health {
     pub left: u32,
+    /// What it fills to: `FULL`, or more in a helmet.
+    pub full: u32,
     /// Ticks since the last hurt.
     pub since: u32,
 }
@@ -26,6 +28,7 @@ impl Default for Health {
     fn default() -> Self {
         Self {
             left: FULL,
+            full: FULL,
             since: REST,
         }
     }
@@ -41,14 +44,25 @@ impl Health {
             self.since = 0;
             self.left = self.left.saturating_sub(if armored { 1 } else { 2 });
             if self.left == 0 {
-                *self = Self::default();
+                self.left = self.full;
+                self.since = REST;
                 return true;
             }
-        } else if self.left < FULL && self.since >= REST && (self.since - REST).is_multiple_of(MEND)
+        } else if self.left < self.full
+            && self.since >= REST
+            && (self.since - REST).is_multiple_of(MEND)
         {
             self.left += 1;
         }
         false
+    }
+    /// Sets what it fills to. Putting a helmet on fills the new heart.
+    pub fn fit(&mut self, full: u32) {
+        if full > self.full {
+            self.left += full - self.full;
+        }
+        self.full = full;
+        self.left = self.left.min(full);
     }
     /// True for a moment after a hurt, for the screen to flash.
     pub fn stung(&self) -> bool {
@@ -71,6 +85,18 @@ mod tests {
         // The first touch lands at once, the rest a second apart.
         assert_eq!(lasts(false), 1 + 4 * HZ);
         assert_eq!(lasts(true), 1 + 9 * HZ);
+    }
+
+    #[test]
+    fn a_helmet_adds_a_heart() {
+        let mut h = Health::default();
+        h.tick(true, false);
+        h.fit(FULL + 2);
+        assert_eq!((h.left, h.full), (FULL, FULL + 2));
+        h.fit(FULL + 2);
+        assert_eq!(h.left, FULL);
+        while !h.tick(true, false) {}
+        assert_eq!(h.left, FULL + 2);
     }
 
     #[test]

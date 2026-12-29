@@ -181,12 +181,18 @@ impl Hunt {
 
     /// The player swings. Hits the nearest foe in reach and in front of them.
     /// True if that was the last blow on the last foe.
-    pub fn strike(&mut self, player: &Walker, facing: (f32, f32), blows: u32) -> bool {
+    /// `far` is how far an arrow carries, or `REACH` with no bow. Past arm's
+    /// reach the aim must be truer and the hit counts for one blow.
+    pub fn strike(&mut self, player: &Walker, facing: (f32, f32), blows: u32, far: f32) -> bool {
         let aim = |f: &Foe| {
             let (dx, dz) = (f.x - player.x, f.z - player.z);
             let gap = dx.hypot(dz);
-            (gap <= REACH && (gap < 0.5 || (dx * facing.0 + dz * facing.1) / gap >= 0.3))
-                .then_some(gap)
+            let aim = if gap > 0.5 {
+                (dx * facing.0 + dz * facing.1) / gap
+            } else {
+                1.
+            };
+            (gap <= far.max(REACH) && aim >= if gap > REACH { 0.9 } else { 0.3 }).then_some(gap)
         };
         let hit = self
             .foes
@@ -197,9 +203,10 @@ impl Hunt {
         let Some((gap, foe)) = hit else {
             return false;
         };
+        let (blows, push) = if gap > REACH { (1, 3.) } else { (blows, 9.) };
         let gap = gap.max(0.01);
-        foe.vx = (foe.x - player.x) / gap * 9.;
-        foe.vz = (foe.z - player.z) / gap * 9.;
+        foe.vx = (foe.x - player.x) / gap * push;
+        foe.vz = (foe.z - player.z) / gap * push;
         foe.stung = 0;
         foe.think = 0;
         foe.roused = true;
@@ -251,25 +258,41 @@ mod tests {
     }
 
     #[test]
+    fn an_arrow_reaches_past_the_sword_for_one_blow_and_needs_a_true_aim() {
+        let mut hunt = Hunt::new(Kind::Boar, &[(7., 0.)], 0);
+        let player = Walker::at((0., 0.));
+        let full = hunt.foes[0].blows_left;
+        // Out of reach without a bow, and with one when the aim is off.
+        hunt.strike(&player, (1., 0.), 3, REACH);
+        hunt.strike(&player, (0.8, 0.6), 3, 9.);
+        assert_eq!(hunt.foes[0].blows_left, full);
+        hunt.strike(&player, (1., 0.), 3, 9.);
+        assert_eq!(hunt.foes[0].blows_left, full - 1);
+        (hunt.foes[0].x, hunt.foes[0].z) = (12., 0.);
+        hunt.strike(&player, (1., 0.), 3, 9.);
+        assert_eq!(hunt.foes[0].blows_left, full - 1);
+    }
+
+    #[test]
     fn blows_clear_a_hunt_one_foe_at_a_time() {
         let mut hunt = Hunt::new(Kind::Bird, &[(1.5, 0.), (0., 1.5)], 0);
         let player = Walker::at((0., 0.));
         let blows = Kind::Bird.nature().0;
         // Facing east, only the eastern bird is in front.
         for i in 0..blows {
-            assert!(!hunt.strike(&player, (1., 0.), 1), "blow {i}");
+            assert!(!hunt.strike(&player, (1., 0.), 1, REACH), "blow {i}");
             // Put it back within reach, as if it had come on again.
             (hunt.foes[0].x, hunt.foes[0].z) = (1.5, 0.);
         }
         assert!(hunt.foes[0].gone && !hunt.foes[1].gone && !hunt.cleared());
         assert!(
-            !hunt.strike(&player, (1., 0.), 1),
+            !hunt.strike(&player, (1., 0.), 1, REACH),
             "nothing left to the east"
         );
         // A sword's double blow finishes the other in half the swings.
         let mut cleared = false;
         for _ in 0..blows.div_ceil(2) {
-            cleared = hunt.strike(&player, (0., 1.), 2);
+            cleared = hunt.strike(&player, (0., 1.), 2, REACH);
             (hunt.foes[1].x, hunt.foes[1].z) = (0., 1.5);
         }
         assert!(cleared && hunt.cleared());
